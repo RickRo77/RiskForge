@@ -1,0 +1,11 @@
+---
+- name: Deploy RiskForge application
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    image_tag: "{{ image_tag | default('local') }}"
+    git_sha: "{{ git_sha | default('dev') }}"
+  roles:
+    - app_deploy
+

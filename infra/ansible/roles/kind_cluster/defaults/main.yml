@@ -1,0 +1,4 @@
+---
+cluster_name: riskforge
+worker_nodes: 2
+

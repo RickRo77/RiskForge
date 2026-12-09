@@ -1,0 +1,19 @@
+coordinator:
+  image:
+    repository: riskforge/coordinator
+    tag: local
+  replicas: 2
+  servicePort: 8000
+  nodePort: 30080
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+build:
+  gitSha: dev
+  number: local
+  imageTag: local
+hpa:
+  minReplicas: 2
+  maxReplicas: 5
+  cpuTarget: 50
+

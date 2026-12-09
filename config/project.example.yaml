@@ -1,0 +1,43 @@
+github:
+  repo_url: ""             # public repo URL, e.g. https://github.com/<owner>/riskforge.git
+  branch: "main"
+dockerhub:
+  username: ""
+  access_token: ""         # Read/Write/Delete token
+  repo_prefix: "riskforge" # images: <username>/riskforge-coordinator, <username>/riskforge-worker
+registry_mode: "dockerhub" # dockerhub | kind-load (fallback if rate limited)
+jenkins:
+  admin_user: "admin"
+  admin_password: ""        # blank = auto-generate
+  host_port: 8080
+webhook:
+  mode: "ngrok"              # ngrok | polling (polling = SCM poll every 2 min, no tunnel)
+  ngrok_authtoken: ""
+  ngrok_static_domain: ""
+cluster:
+  name: "riskforge"
+  worker_nodes: 2
+  node_image: ""              # blank = default for installed kind version
+  host_ports: { coordinator: 30080, kibana: 30601, minio_console: 30901 }
+app:
+  title: "RiskForge"
+  local_threshold_paths: 200000
+  chunk_paths: 100000
+  chunks_per_worker: 5
+  max_workers: 6
+  default_seed: 42
+  target_ci_pct: 1.0
+  worker_cpu_limit: "1"
+  worker_memory_limit: "300Mi"
+  hpa: { min_replicas: 2, max_replicas: 5, cpu_target_pct: 50 }
+elk:
+  use_logstash: true          # false = Filebeat -> Elasticsearch (RAM fallback, justify in docs)
+  es_heap: "512m"
+  logstash_heap: "256m"
+vault:
+  root_token: ""              # blank = auto-generate (dev mode)
+  host_port: 8200
+minio:
+  root_user: "riskforge"
+  root_password: ""           # blank = auto-generate
+
