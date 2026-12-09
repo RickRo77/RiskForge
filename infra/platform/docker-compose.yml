@@ -1,0 +1,32 @@
+services:
+  jenkins:
+    build:
+      context: .
+      dockerfile: Dockerfile.jenkins
+    ports:
+      - "${JENKINS_HOST_PORT:-8080}:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./kubeconfig-jenkins/config:/var/jenkins_home/.kube/config:ro
+    environment:
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
+      DOCKERHUB_USERNAME: "${DOCKERHUB_USERNAME:-}"
+      DOCKERHUB_TOKEN: "${DOCKERHUB_TOKEN:-}"
+    networks: [kind]
+  vault:
+    image: hashicorp/vault:1.18
+    cap_add: [IPC_LOCK]
+    command: server -dev -dev-root-token-id=${VAULT_ROOT_TOKEN:-riskforge-dev-token}
+    ports:
+      - "${VAULT_HOST_PORT:-8200}:8200"
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: "${VAULT_ROOT_TOKEN:-riskforge-dev-token}"
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+networks:
+  kind:
+    external: true
+volumes:
+  jenkins_home:
+

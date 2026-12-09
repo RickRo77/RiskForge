@@ -1,0 +1,10 @@
+git
+workflow-aggregator
+github
+credentials-binding
+configuration-as-code
+job-dsl
+junit
+timestamper
+ws-cleanup
+

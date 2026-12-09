@@ -1,0 +1,9 @@
+---
+- name: Check whether kind cluster exists
+  ansible.builtin.command: kind get clusters
+  register: kind_clusters
+  changed_when: false
+- name: Create kind cluster
+  ansible.builtin.command: kind create cluster --name {{ cluster_name }} --wait 60s
+  when: cluster_name not in kind_clusters.stdout_lines
+

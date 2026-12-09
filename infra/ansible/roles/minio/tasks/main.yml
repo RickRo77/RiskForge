@@ -1,0 +1,20 @@
+---
+- name: Create RiskForge namespace
+  ansible.builtin.command: kubectl create namespace riskforge --dry-run=client -o yaml
+  register: namespace_yaml
+  changed_when: false
+- name: Apply RiskForge namespace
+  ansible.builtin.command: kubectl apply -f -
+  args:
+    stdin: "{{ namespace_yaml.stdout }}"
+- name: Add Bitnami Helm repository
+  ansible.builtin.command: helm repo add bitnami https://charts.bitnami.com/bitnami
+  register: bitnami_repo
+  changed_when: "'has been added' in bitnami_repo.stdout"
+- name: Update Helm repositories
+  ansible.builtin.command: helm repo update bitnami
+  changed_when: false
+- name: Install MinIO chart
+  ansible.builtin.command: helm upgrade --install minio bitnami/minio --namespace riskforge --set auth.rootUser=riskforge --set auth.rootPassword=riskforge-local-password
+  changed_when: true
+

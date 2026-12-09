@@ -1,0 +1,13 @@
+---
+- name: Create ELK namespace
+  ansible.builtin.command: kubectl create namespace elk --dry-run=client -o yaml
+  register: elk_namespace
+  changed_when: false
+- name: Apply ELK namespace
+  ansible.builtin.command: kubectl apply -f -
+  args:
+    stdin: "{{ elk_namespace.stdout }}"
+- name: Record ELK bootstrap placeholder
+  ansible.builtin.debug:
+    msg: "ELK manifests are completed in Phase 3."
+

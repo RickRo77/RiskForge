@@ -1,0 +1,11 @@
+---
+- name: Bootstrap RiskForge platform
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  roles:
+    - kind_cluster
+    - metrics_server
+    - minio
+    - elk
+
