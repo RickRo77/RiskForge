@@ -243,3 +243,34 @@ If it fails, paste me: the uvicorn startup output and the curl response.
 
 The local MinIO deployment uses the available `elestio/minio` public mirror because the historical `minio/minio` Docker Hub repository is unavailable in current Docker pulls. Production deployments should replace this with an organization-controlled, pinned registry image.
 
+## Phase 5 — distributed simulation, benchmark, and final rehearsal
+
+1. Run the deterministic tests and benchmark:
+
+   ```bash
+   make test
+   make lint
+   make benchmark
+   cat benchmark-results/benchmark.csv
+   ```
+
+   Expected result: tests and lint pass; the benchmark CSV is created. If matplotlib is installed, `benchmark-results/benchmark.png` is also created.
+
+   If it fails, paste me: the first failing command and its complete output.
+
+2. Submit a large job and inspect the wave/convergence fields in its report. For a cluster demonstration, inspect the generated Indexed Job definition from `riskforge.coordinator.k8s_jobs`; each completion has a stable index and completed Jobs have a 300-second TTL.
+
+3. Recreate the project on another team member’s machine:
+
+   ```bash
+   git clone <public-repository-url>
+   cd RiskForge
+   cp config/project.example.yaml config/project.yaml
+   make recreate
+   make doctor
+   ```
+
+   Expected result: the same pinned Python dependencies, tests, and lint checks pass. Teammates fill their own ignored config and never copy tokens from Git.
+
+4. Rehearse `docs/DEMO_SCRIPT.md` once. Keep these fallbacks ready: Elasticsearch index output instead of Kibana, `kubectl top` instead of a visible HPA jump, and local kind-loaded images if Docker Hub is rate-limited.
+

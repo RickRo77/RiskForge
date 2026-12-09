@@ -1,4 +1,4 @@
-.PHONY: doctor install-prereqs render-env test lint up-local platform-up platform-down bootstrap deploy vault-seed loadtest benchmark status demo-up demo-down
+.PHONY: doctor install-prereqs render-env recreate test lint up-local platform-up platform-down bootstrap deploy vault-seed loadtest benchmark status demo-up demo-down
 
 PYTHON ?= python3
 
@@ -7,6 +7,9 @@ doctor:
 
 install-prereqs:
 	./scripts/install_prereqs.sh
+
+recreate:
+	./scripts/recreate.sh
 
 render-env:
 	python3 scripts/render_env.py
@@ -42,6 +45,9 @@ vault-seed:
 loadtest:
 	locust -f loadtest/locustfile.py --host http://localhost:30080
 
-benchmark demo-up demo-down:
-	@echo "Target '$@' is implemented in a later phase."
+benchmark:
+	$(PYTHON) scripts/benchmark.py
+
+demo-up demo-down:
+	@echo "Target '$@' is documented in docs/DEMO_SCRIPT.md."
 

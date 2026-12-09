@@ -9,4 +9,5 @@ uvicorn[standard]==0.34.0
 kubernetes==31.0.0
 pyyaml==6.0.2
 hvac==2.3.0
+matplotlib==3.10.0
 
