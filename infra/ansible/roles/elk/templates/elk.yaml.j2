@@ -1,0 +1,159 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ elk_namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logstash-pipeline
+  namespace: {{ elk_namespace }}
+data:
+  logstash.conf: |
+{{ lookup('file', playbook_dir + '/../elk/logstash/pipeline.conf') | indent(4, true) }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebeat-config
+  namespace: {{ elk_namespace }}
+data:
+  filebeat.yml: |
+{{ lookup('file', playbook_dir + '/../elk/filebeat/filebeat.yml') | indent(4, true) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch
+  namespace: {{ elk_namespace }}
+spec:
+  selector: { app: elasticsearch }
+  ports: [{ name: http, port: 9200 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: elasticsearch
+  namespace: {{ elk_namespace }}
+spec:
+  serviceName: elasticsearch
+  replicas: 1
+  selector: { matchLabels: { app: elasticsearch } }
+  template:
+    metadata: { labels: { app: elasticsearch } }
+    spec:
+      securityContext: { fsGroup: 1000 }
+      containers:
+      - name: elasticsearch
+        image: docker.elastic.co/elasticsearch/elasticsearch:{{ elastic_version }}
+        env:
+        - { name: discovery.type, value: single-node }
+        - { name: xpack.security.enabled, value: "false" }
+        - { name: ES_JAVA_OPTS, value: "-Xms{{ es_heap }} -Xmx{{ es_heap }}" }
+        ports: [{ containerPort: 9200 }]
+        resources: { requests: { cpu: 250m, memory: 1Gi }, limits: { memory: 2Gi } }
+        readinessProbe: { httpGet: { path: /_cluster/health, port: 9200 }, initialDelaySeconds: 30, periodSeconds: 10 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logstash
+  namespace: {{ elk_namespace }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: logstash } }
+  template:
+    metadata: { labels: { app: logstash } }
+    spec:
+      containers:
+      - name: logstash
+        image: docker.elastic.co/logstash/logstash:{{ elastic_version }}
+        env: [{ name: LS_JAVA_OPTS, value: "-Xms{{ logstash_heap }} -Xmx{{ logstash_heap }}" }]
+        ports: [{ containerPort: 5044 }]
+        volumeMounts: [{ name: pipeline, mountPath: /usr/share/logstash/pipeline/logstash.conf, subPath: logstash.conf }]
+      volumes: [{ name: pipeline, configMap: { name: logstash-pipeline } }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logstash
+  namespace: {{ elk_namespace }}
+spec:
+  selector: { app: logstash }
+  ports: [{ name: beats, port: 5044 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kibana
+  namespace: {{ elk_namespace }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: kibana } }
+  template:
+    metadata: { labels: { app: kibana } }
+    spec:
+      containers:
+      - name: kibana
+        image: docker.elastic.co/kibana/kibana:{{ elastic_version }}
+        env: [{ name: ELASTICSEARCH_HOSTS, value: http://elasticsearch:9200 }]
+        ports: [{ containerPort: 5601 }]
+        readinessProbe: { httpGet: { path: /api/status, port: 5601 }, initialDelaySeconds: 30, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kibana
+  namespace: {{ elk_namespace }}
+spec:
+  type: NodePort
+  selector: { app: kibana }
+  ports: [{ name: http, port: 5601, nodePort: 30601 }]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: filebeat
+  namespace: {{ elk_namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: riskforge-filebeat
+rules:
+- apiGroups: [""]
+  resources: ["pods", "namespaces", "nodes"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: riskforge-filebeat
+subjects: [{ kind: ServiceAccount, name: filebeat, namespace: elk }]
+roleRef: { kind: ClusterRole, name: riskforge-filebeat, apiGroup: rbac.authorization.k8s.io }
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: filebeat
+  namespace: {{ elk_namespace }}
+spec:
+  selector: { matchLabels: { app: filebeat } }
+  template:
+    metadata: { labels: { app: filebeat } }
+    spec:
+      serviceAccountName: filebeat
+      containers:
+      - name: filebeat
+        image: docker.elastic.co/beats/filebeat:{{ elastic_version }}
+        args: ["-e", "-c", "/etc/filebeat.yml"]
+        securityContext: { runAsUser: 0 }
+        volumeMounts:
+        - { name: config, mountPath: /etc/filebeat.yml, subPath: filebeat.yml, readOnly: true }
+        - { name: containers, mountPath: /var/log/containers, readOnly: true }
+        - { name: pods, mountPath: /var/log/pods, readOnly: true }
+      volumes:
+      - { name: config, configMap: { name: filebeat-config } }
+      - { name: containers, hostPath: { path: /var/log/containers } }
+      - { name: pods, hostPath: { path: /var/log/pods } }
+

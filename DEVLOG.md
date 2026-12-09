@@ -5,7 +5,7 @@
 | 0 | done |
 | 1 | in-progress |
 | 2 | in-progress |
-| 3 | todo |
+| 3 | in-progress |
 | 4 | todo |
 | 5 | todo |
 
@@ -32,4 +32,12 @@
 - Cheap validation passed: Helm lint/template, Ansible syntax check, Docker Compose config, shell syntax, and diff check.
 - Remote cluster creation, image pushes, Jenkins execution, and webhook setup remain manual.
 - Next agent: complete platform integration and run the documented human bootstrap checkpoint.
+
+## Phase 3
+
+- Added pinned Elastic 8.16.1 Elasticsearch, Logstash, Kibana, and Filebeat manifests through the Ansible `elk` role.
+- Filebeat filters logs to namespace `riskforge`; Logstash parses JSON and writes `riskforge-logs-YYYY.MM.dd` indices.
+- Added exact Kibana data-view, panel, KQL, and dashboard instructions to `docs/MANUAL_STEPS.md`.
+- Cheap validation passed: Ansible syntax, Compose config, shell syntax, and diff check.
+- Next agent: run `make bootstrap`, verify ingestion, and build the Kibana dashboard manually.
 

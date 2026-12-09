@@ -1,0 +1,21 @@
+filebeat.autodiscover:
+  providers:
+    - type: kubernetes
+      node: ${NODE_NAME}
+      hints.enabled: false
+      templates:
+        - condition.contains.kubernetes.namespace: riskforge
+          config:
+            - type: container
+              paths: [/var/log/containers/*-${data.kubernetes.container.id}.log]
+              processors:
+                - decode_json_fields:
+                    fields: [message]
+                    target: ""
+                    overwrite_keys: true
+                - add_kubernetes_metadata:
+                    host: ${NODE_NAME}
+                    matchers: [{ logs_path: { logs_path: "/var/log/containers/" } }]
+output.logstash:
+  hosts: ["logstash.elk.svc.cluster.local:5044"]
+
