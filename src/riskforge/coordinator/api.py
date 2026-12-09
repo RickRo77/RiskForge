@@ -1,5 +1,6 @@
 """FastAPI coordinator for local simulation jobs."""
 
+import os
 import time
 from uuid import uuid4
 
@@ -50,7 +51,7 @@ def ready() -> dict:
 
 @app.get("/version")
 def version() -> dict:
-    return {"git_sha": "dev", "build_number": "local", "image_tag": "local"}
+    return {"git_sha": os.getenv("GIT_SHA", "dev"), "build_number": os.getenv("BUILD_NUMBER", "local"), "image_tag": os.getenv("IMAGE_TAG", "local")}
 
 
 @app.post("/jobs")

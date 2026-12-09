@@ -6,7 +6,7 @@
 | 1 | in-progress |
 | 2 | in-progress |
 | 3 | in-progress |
-| 4 | todo |
+| 4 | in-progress |
 | 5 | todo |
 
 ## Phase 0
@@ -40,4 +40,12 @@
 - Added exact Kibana data-view, panel, KQL, and dashboard instructions to `docs/MANUAL_STEPS.md`.
 - Cheap validation passed: Ansible syntax, Compose config, shell syntax, and diff check.
 - Next agent: run `make bootstrap`, verify ingestion, and build the Kibana dashboard manually.
+
+## Phase 4
+
+- Added Vault KV/AppRole seeding, Jenkins Vault-login stage, Vault-backed MinIO Kubernetes Secret role, and Locust HPA load test.
+- Fixed Vault lookup dependencies/return shape, Ansible reserved-variable recursion, MinIO image migration, kind port mappings, and Filebeat YAML parsing.
+- Live verification passed: coordinator health, MinIO readiness, HPA metrics (`4%/50%`), Filebeat running, and a growing `riskforge-logs-2026.12.09` index.
+- Secrets remain outside tracked files; AppRole IDs are intended for Jenkins credentials.
+- Next agent: commit Phase 4 fixes, configure Jenkins credentials, and demonstrate HPA scaling.
 

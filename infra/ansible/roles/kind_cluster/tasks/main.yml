@@ -4,6 +4,12 @@
   register: kind_clusters
   changed_when: false
 - name: Create kind cluster
-  ansible.builtin.command: kind create cluster --name {{ cluster_name }} --wait 60s
+  ansible.builtin.template:
+    src: kind-config.yaml.j2
+    dest: /tmp/riskforge-kind-config.yaml
+    mode: "0600"
+  when: cluster_name not in kind_clusters.stdout_lines
+- name: Create kind cluster with application port mappings
+  ansible.builtin.command: kind create cluster --name {{ cluster_name }} --config /tmp/riskforge-kind-config.yaml --wait 60s
   when: cluster_name not in kind_clusters.stdout_lines
 

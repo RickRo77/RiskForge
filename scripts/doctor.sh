@@ -21,6 +21,7 @@ check 'kind is installed' kind version
 check 'Helm is installed' helm version --client
 check 'Ansible is installed' ansible --version
 check 'jq is installed' jq --version
+check 'Vault CLI is installed' vault version
 
 if [[ -f "$config_file" ]] && grep -q '^github:' "$config_file" && grep -q '^app:' "$config_file" && grep -q '^minio:' "$config_file"; then
   printf 'OK   required config sections are present\n'

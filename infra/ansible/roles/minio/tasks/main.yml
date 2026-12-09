@@ -1,20 +1,35 @@
 ---
 - name: Create RiskForge namespace
-  ansible.builtin.command: kubectl create namespace riskforge --dry-run=client -o yaml
+  ansible.builtin.command: kubectl create namespace {{ minio_namespace }} --dry-run=client -o yaml
   register: namespace_yaml
   changed_when: false
 - name: Apply RiskForge namespace
   ansible.builtin.command: kubectl apply -f -
   args:
     stdin: "{{ namespace_yaml.stdout }}"
-- name: Add Bitnami Helm repository
-  ansible.builtin.command: helm repo add bitnami https://charts.bitnami.com/bitnami
-  register: bitnami_repo
-  changed_when: "'has been added' in bitnami_repo.stdout"
-- name: Update Helm repositories
-  ansible.builtin.command: helm repo update bitnami
+- name: Create local MinIO secret
+  ansible.builtin.command: >-
+    kubectl -n {{ minio_namespace }} create secret generic riskforge-minio
+    --from-literal=root-user={{ minio_root_user }}
+    --from-literal=root-password={{ minio_root_password }}
+    --dry-run=client -o yaml
+  register: minio_secret_yaml
   changed_when: false
-- name: Install MinIO chart
-  ansible.builtin.command: helm upgrade --install minio bitnami/minio --namespace riskforge --set auth.rootUser=riskforge --set auth.rootPassword=riskforge-local-password
+  no_log: true
+- name: Apply local MinIO secret
+  ansible.builtin.command: kubectl apply -f -
+  args:
+    stdin: "{{ minio_secret_yaml.stdout }}"
+  no_log: true
+- name: Render MinIO manifest
+  ansible.builtin.template:
+    src: minio.yaml.j2
+    dest: /tmp/riskforge-minio.yaml
+    mode: "0600"
+- name: Remove legacy Bitnami MinIO resources before selector migration
+  ansible.builtin.command: kubectl -n {{ minio_namespace }} delete deployment/minio deployment/minio-console service/minio service/minio-console --ignore-not-found
+  changed_when: true
+- name: Apply MinIO manifest
+  ansible.builtin.command: kubectl apply -f /tmp/riskforge-minio.yaml
   changed_when: true
 

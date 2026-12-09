@@ -36,6 +36,12 @@ deploy:
 status:
 	kubectl get pods -A
 
-vault-seed loadtest benchmark demo-up demo-down:
+vault-seed:
+	./scripts/seed_vault.sh
+
+loadtest:
+	locust -f loadtest/locustfile.py --host http://localhost:30080
+
+benchmark demo-up demo-down:
 	@echo "Target '$@' is implemented in a later phase."
 

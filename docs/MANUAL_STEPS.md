@@ -40,6 +40,22 @@ Complete these steps once. The agent does not install tools, create accounts, or
 
    If it fails, paste me: the failing command and its complete output.
 
+   If `vault version` is missing on Ubuntu, install the Vault CLI from HashiCorp's repository:
+
+   ```bash
+   sudo apt-get update
+   sudo apt-get install -y gpg lsb-release wget
+   wget -O- https://apt.releases.hashicorp.com/gpg | gpg --dearmor | sudo tee /usr/share/keyrings/hashicorp-archive-keyring.gpg >/dev/null
+   echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(. /etc/os-release && echo \"$VERSION_CODENAME\") main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
+   sudo apt-get update
+   sudo apt-get install -y vault
+   vault version
+   ```
+
+   Expected result: `vault version` prints the installed CLI version.
+
+   If it fails, paste me: the command that failed and its complete output.
+
 4. **GitHub.** Create a public repository, clone it inside WSL, and configure identity:
 
    ```bash
@@ -184,4 +200,46 @@ If it fails, paste me: the uvicorn startup output and the curl response.
    - **Requests per coordinator pod:** Lens bar; count records, horizontal axis `pod`; KQL `event: "http_request"`.
 
    Optional backup: **Stack Management > Saved Objects > Export**, select the RiskForge Operations dashboard, and save the downloaded file as `infra/elk/kibana/riskforge.ndjson` locally. Do not commit it unless you intentionally want a dashboard backup.
+
+## Phase 4 — Vault and HPA
+
+1. Install Locust in the project environment:
+
+   ```bash
+   python -m pip install locust
+   ```
+
+   Expected result: `locust --version` prints a version.
+
+   If it fails, paste me: the complete pip error.
+
+2. Seed Vault after filling `config/project.yaml`:
+
+   ```bash
+   make vault-seed
+   ```
+
+   Expected result: Vault reports successful KV writes and prints a role ID and secret ID. Add them to Jenkins as protected values named `VAULT_ROLE_ID` and `VAULT_SECRET_ID`; never commit or paste the secret ID.
+
+   If it fails, paste me: `vault status` and the redacted output of `make vault-seed`.
+
+3. Configure `VAULT_ADDR`, `VAULT_ROLE_ID`, and `VAULT_SECRET_ID` in Jenkins, then run a pipeline. Confirm the **Fetch secrets** stage succeeds without printing secret values.
+
+   Expected result: the pipeline reaches Lint with masked credentials.
+
+   If it fails, paste me: the failing Jenkins stage console output with secrets redacted.
+
+4. Watch the HPA while running the load test:
+
+   ```bash
+   kubectl -n riskforge get hpa -w
+   kubectl -n riskforge get pods -w
+   make loadtest
+   ```
+
+   Expected result: coordinator replicas rise above 2 under CPU load and later fall back toward the minimum.
+
+   If it fails, paste me: `kubectl -n riskforge get hpa`, `kubectl -n riskforge describe hpa riskforge-coordinator`, and the load-test output.
+
+The local MinIO deployment uses the available `elestio/minio` public mirror because the historical `minio/minio` Docker Hub repository is unavailable in current Docker pulls. Production deployments should replace this with an organization-controlled, pinned registry image.
 

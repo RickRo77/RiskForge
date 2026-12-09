@@ -16,3 +16,4 @@ infra/platform/kubeconfig-jenkins
 infra/elk/kibana/riskforge.ndjson
 benchmark-results/
 
+secrets.txt

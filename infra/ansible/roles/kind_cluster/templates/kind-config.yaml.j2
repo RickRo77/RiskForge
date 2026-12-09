@@ -1,0 +1,17 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+- role: control-plane
+  extraPortMappings:
+  - containerPort: 30080
+    hostPort: {{ coordinator_host_port }}
+    protocol: TCP
+  - containerPort: 30601
+    hostPort: {{ kibana_host_port }}
+    protocol: TCP
+  - containerPort: 30901
+    hostPort: {{ minio_console_host_port }}
+    protocol: TCP
+{% for _ in range(worker_nodes) %}
+- role: worker
+{% endfor %}

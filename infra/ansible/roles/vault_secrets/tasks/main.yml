@@ -1,0 +1,19 @@
+---
+- name: Read MinIO credentials from Vault KV v2
+  ansible.builtin.set_fact:
+    minio_secret: "{{ lookup('community.hashi_vault.hashi_vault', 'secret/data/riskforge/minio', url=vault_addr, token=vault_token, validate_certs=false) }}"
+  no_log: true
+- name: Create MinIO Kubernetes Secret
+  ansible.builtin.command: >-
+    kubectl -n {{ k8s_namespace }} create secret generic riskforge-minio
+    --from-literal=root-user={{ minio_secret.root_user }}
+    --from-literal=root-password={{ minio_secret.root_password }}
+    --dry-run=client -o yaml
+  register: minio_secret_yaml
+  changed_when: false
+  no_log: true
+- name: Apply MinIO Kubernetes Secret
+  ansible.builtin.command: kubectl apply -f -
+  args:
+    stdin: "{{ minio_secret_yaml.stdout }}"
+  no_log: true
