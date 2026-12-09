@@ -5,5 +5,5 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY src ./src
 ENV PYTHONPATH=/app/src PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001
-CMD ["python", "-m", "riskforge.cli", "--paths", "1000"]
+CMD ["python", "-m", "riskforge.worker.main"]
 

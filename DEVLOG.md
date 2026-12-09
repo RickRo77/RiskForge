@@ -7,7 +7,7 @@
 | 2 | in-progress |
 | 3 | in-progress |
 | 4 | in-progress |
-| 5 | todo |
+| 5 | in-progress |
 
 ## Phase 0
 
@@ -48,4 +48,12 @@
 - Live verification passed: coordinator health, MinIO readiness, HPA metrics (`4%/50%`), Filebeat running, and a growing `riskforge-logs-2026.12.09` index.
 - Secrets remain outside tracked files; AppRole IDs are intended for Jenkins credentials.
 - Next agent: commit Phase 4 fixes, configure Jenkins credentials, and demonstrate HPA scaling.
+
+## Phase 5
+
+- Added deterministic chunk assignments, Kubernetes Indexed Job manifest generation, adaptive confidence-interval stopping, benchmark CSV/PNG tooling, and distributed tests.
+- Added `make recreate`, reproducibility instructions, a plain-language project guide, viva questions, and a timed demo script with fallbacks.
+- Validation passed: 7 tests, Ruff, shell syntax, Ansible syntax, benchmark CSV generation, and diff checks.
+- Live cluster verification: coordinator health, MinIO, ELK/Filebeat, HPA metrics, and growing log index all worked.
+- Remaining manual proof: run the large distributed worker Job and rehearse the demo/dashboard.
 
