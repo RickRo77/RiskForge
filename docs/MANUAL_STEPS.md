@@ -148,3 +148,40 @@ If it fails, paste me: the uvicorn startup output and the curl response.
 
    If it fails, paste me: `kubectl get pods -n riskforge -o wide`, `kubectl describe deploy -n riskforge riskforge-coordinator`, and the coordinator pod logs.
 
+## Phase 3 — ELK and Kibana dashboard
+
+1. Apply the ELK role and wait for the components:
+
+   ```bash
+   make bootstrap
+   kubectl -n elk get pods -w
+   ```
+
+   Expected result: Elasticsearch, Logstash, Kibana, and one Filebeat pod per kind node become `Running` or `Ready`.
+
+   If it fails, paste me: `kubectl -n elk get pods -o wide`, `kubectl -n elk logs statefulset/elasticsearch --tail=30`, `kubectl -n elk logs deploy/logstash --tail=30`, and `kubectl -n elk logs ds/filebeat --tail=30`.
+
+2. Submit several jobs through `http://localhost:30080/`, then check ingestion:
+
+   ```bash
+   kubectl -n elk exec statefulset/elasticsearch -- curl -s 'localhost:9200/_cat/indices?v'
+   ```
+
+   Expected result: an index named `riskforge-logs-YYYY.MM.dd` exists and its document count increases.
+
+   If it fails, paste me: the command output plus the Filebeat and Logstash logs from step 1.
+
+3. Open Kibana at `http://localhost:30601`. Go to **Stack Management > Data Views > Create data view**. Set the name/index pattern to `riskforge-logs-*`, choose `@timestamp` as the timestamp field, and save.
+
+4. Go to **Analytics > Dashboard > Create dashboard**. Add these panels and save the dashboard as **RiskForge Operations**:
+
+   - **Jobs over time:** Lens, vertical bar; count records, horizontal axis `@timestamp` date histogram; KQL `event: "job_completed"`.
+   - **Local vs distributed:** Lens, pie/donut; slice by `mode`, count records; KQL `event: "job_completed"`.
+   - **Average duration by mode:** Lens, bar; vertical metric average of `duration_ms`, horizontal axis `mode`; KQL `event: "job_completed"`.
+   - **Workers per job:** Lens data table; rows `job_id`, metric max of `workers`; KQL `event: "job_completed"`.
+   - **Per-worker load:** Lens bar; vertical metric sum of `paths`, horizontal axis `worker_index` (or `pod`); KQL `event: "worker_done"`.
+   - **Errors:** Lens metric or bar; count records; KQL `level: "error" or event: "job_failed"`.
+   - **Requests per coordinator pod:** Lens bar; count records, horizontal axis `pod`; KQL `event: "http_request"`.
+
+   Optional backup: **Stack Management > Saved Objects > Export**, select the RiskForge Operations dashboard, and save the downloaded file as `infra/elk/kibana/riskforge.ndjson` locally. Do not commit it unless you intentionally want a dashboard backup.
+
