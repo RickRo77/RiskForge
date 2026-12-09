@@ -33,7 +33,8 @@ if ! command -v helm >/dev/null 2>&1; then
 fi
 
 cat <<'EOF'
-Install kubectl and the Vault CLI using their official Ubuntu instructions if absent.
+Install kubectl using its official Ubuntu instructions if absent.
+Install the Vault CLI using HashiCorp's official Ubuntu repository instructions if absent.
 Docker Desktop must have WSL2 integration enabled.
 Then verify with: make doctor
 EOF

@@ -1,4 +1,7 @@
 ---
 cluster_name: riskforge
 worker_nodes: 2
+coordinator_host_port: 30080
+kibana_host_port: 30601
+minio_console_host_port: 30901
 

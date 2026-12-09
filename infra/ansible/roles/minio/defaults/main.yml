@@ -1,0 +1,5 @@
+---
+minio_namespace: riskforge
+minio_root_user: riskforge
+minio_root_password: riskforge-local-password
+

@@ -1,6 +1,6 @@
 ---
 chart_path: "{{ playbook_dir }}/../../charts/riskforge"
-namespace: riskforge
+k8s_namespace: riskforge
 image_tag: local
 git_sha: dev
 
