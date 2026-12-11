@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: riskforge-analyzer
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.analyzer.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector: { matchLabels: { app: riskforge-analyzer } }
+  template:
+    metadata: { labels: { app: riskforge-analyzer } }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+      - name: analyzer
+        image: "{{ .Values.analyzer.image.repository }}:{{ .Values.analyzer.image.tag }}"
+        imagePullPolicy: {{ .Values.analyzer.image.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+        ports: [{ name: http, containerPort: 8001 }]
+        env:
+        - { name: GIT_SHA, value: "{{ .Values.build.gitSha }}" }
+        - { name: ANALYZER_PORT, value: "8001" }
+        - { name: MINIO_ENDPOINT, value: "{{ .Values.minio.endpoint }}" }
+        - { name: MINIO_BUCKET, value: "{{ .Values.minio.bucket }}" }
+        - { name: MINIO_SECURE, value: "{{ .Values.minio.secure }}" }
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef: { name: "{{ .Values.minio.secretName }}", key: root-user }
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef: { name: "{{ .Values.minio.secretName }}", key: root-password }
+        resources: {{- toYaml .Values.analyzer.resources | nindent 10 }}
+        readinessProbe: { httpGet: { path: /ready, port: http }, initialDelaySeconds: 5, periodSeconds: 5 }
+        livenessProbe: { httpGet: { path: /health, port: http }, initialDelaySeconds: 10, periodSeconds: 10 }

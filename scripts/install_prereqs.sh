@@ -1,50 +1,73 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cat <<'EOF'
-RiskForge prerequisite installer for Ubuntu 22.04/24.04 inside WSL2.
-Review the commands before running; sudo and network access are required.
-EOF
+os_name="$(uname -s)"
+arch_raw="$(uname -m)"
+case "$arch_raw" in
+  x86_64|amd64) arch="amd64" ;;
+  arm64|aarch64) arch="arm64" ;;
+  *) printf 'Unsupported architecture: %s\n' "$arch_raw" >&2; exit 1 ;;
+esac
 
-sudo apt-get update
-sudo apt-get install -y curl jq make python3.12 python3.12-venv
+printf 'RiskForge prerequisite setup (%s / %s)\n' "$os_name" "$arch"
 
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install ansible pytest ruff
-ansible-galaxy collection install kubernetes.core community.hashi_vault
+if [[ "$os_name" == "Darwin" ]]; then
+  if ! command -v brew >/dev/null 2>&1; then
+    printf 'Homebrew is required on macOS. Install from https://brew.sh and re-run.\n' >&2
+    exit 1
+  fi
+  brew install jq make kubectl kind helm hashicorp/tap/vault uv || true
+  if ! command -v python3 >/dev/null 2>&1; then
+    brew install python@3.12
+  fi
+elif [[ "$os_name" == "Linux" ]]; then
+  if command -v apt-get >/dev/null 2>&1; then
+    sudo apt-get update
+    sudo apt-get install -y curl jq make ca-certificates gnupg
+    if ! command -v python3 >/dev/null 2>&1; then
+      sudo apt-get install -y python3 python3-venv python3-pip
+    fi
+  elif command -v dnf >/dev/null 2>&1; then
+    sudo dnf install -y curl jq make python3 python3-pip
+  fi
 
-if ! command -v kind >/dev/null 2>&1; then
-  arch="$(dpkg --print-architecture)"
-  case "$arch" in
-    amd64) kind_arch="amd64" ;;
-    arm64) kind_arch="arm64" ;;
-    *) printf 'Unsupported Debian architecture for kind: %s\n' "$arch" >&2; exit 1 ;;
-  esac
-  curl -fL -o ./kind "https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-${kind_arch}"
-  chmod +x ./kind
-  sudo install -m 0755 ./kind /usr/local/bin/kind
-  rm -f ./kind
+  if ! command -v uv >/dev/null 2>&1; then
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    export PATH="$HOME/.local/bin:$PATH"
+  fi
+  if ! command -v kind >/dev/null 2>&1; then
+    curl -fL -o /tmp/kind "https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-${arch}"
+    chmod +x /tmp/kind
+    sudo install -m 0755 /tmp/kind /usr/local/bin/kind
+    rm -f /tmp/kind
+  fi
+  if ! command -v kubectl >/dev/null 2>&1; then
+    kver="$(curl -fsSL https://dl.k8s.io/release/stable.txt)"
+    curl -fL -o /tmp/kubectl "https://dl.k8s.io/release/${kver}/bin/linux/${arch}/kubectl"
+    sudo install -m 0755 /tmp/kubectl /usr/local/bin/kubectl
+    rm -f /tmp/kubectl
+  fi
+  if ! command -v helm >/dev/null 2>&1; then
+    curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+  fi
+else
+  printf 'Unsupported OS: %s (expected Darwin or Linux)\n' "$os_name" >&2
+  exit 1
 fi
 
-if ! command -v helm >/dev/null 2>&1; then
-  curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+if command -v uv >/dev/null 2>&1; then
+  [[ -d .venv ]] || uv venv .venv
+  uv pip install --python .venv/bin/python -r requirements.txt
+  uv pip install --python .venv/bin/python ansible
+  .venv/bin/ansible-galaxy collection install kubernetes.core community.hashi_vault
+else
+  [[ -d .venv ]] || python3 -m venv .venv
+  .venv/bin/python -m pip install --upgrade pip
+  .venv/bin/python -m pip install -r requirements.txt ansible
+  .venv/bin/ansible-galaxy collection install kubernetes.core community.hashi_vault
 fi
 
-cat <<'EOF'
-Install kubectl using its official Ubuntu instructions if absent.
-Install the Vault CLI using HashiCorp's official Ubuntu repository instructions if absent.
-Docker Desktop must have WSL2 integration enabled.
-Then verify with: make doctor
-EOF
-
-docker --version || true
-kubectl version --client || true
-kind version || true
-helm version --client || true
-vault version || true
-ansible --version || true
-python3.12 --version
-jq --version || true
-
+printf 'Prerequisite setup complete. Verify with: make doctor\n'

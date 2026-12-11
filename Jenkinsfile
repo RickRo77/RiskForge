@@ -1,35 +1,165 @@
 pipeline {
   agent any
-  options { timestamps(); disableConcurrentBuilds(); skipDefaultCheckout(true) }
-  environment {
-    IMAGE_PREFIX = "${DOCKERHUB_USERNAME}/${DOCKERHUB_REPO_PREFIX}"
-    IMAGE_TAG = "${env.GIT_COMMIT.take(7)}-${env.BUILD_NUMBER}"
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+    skipDefaultCheckout(true)
   }
+  environment {
+    REGISTRY_MODE = "${env.REGISTRY_MODE ?: 'dockerhub'}"
+    DOCKERHUB_REPO_PREFIX = "${env.DOCKERHUB_REPO_PREFIX ?: 'riskforge'}"
+    VAULT_ADDR = "${env.VAULT_ADDR ?: 'http://vault:8200'}"
+    CLUSTER_NAME = "${env.CLUSTER_NAME ?: 'riskforge'}"
+    IMAGE_TAG = "${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'local'}-${env.BUILD_NUMBER}"
+  }
+
   stages {
-    stage('Checkout') { steps { checkout scm } }
-    stage('Fetch secrets') {
+    stage('Checkout') {
       steps {
-        sh '''set +x
-          test -n "$VAULT_ADDR" -a -n "$VAULT_ROLE_ID" -a -n "$VAULT_SECRET_ID"
-          login=$(vault write -format=json auth/approle/login role_id="$VAULT_ROLE_ID" secret_id="$VAULT_SECRET_ID")
-          export VAULT_TOKEN=$(echo "$login" | jq -r .auth.client_token)
-          test "$VAULT_TOKEN" != "null"
-          export DOCKERHUB_USERNAME=$(vault kv get -field=username secret/riskforge/dockerhub)
-          export DOCKERHUB_TOKEN=$(vault kv get -field=access_token secret/riskforge/dockerhub)
-          echo 'Vault login succeeded; secret values are not printed.'
+        checkout scm
+      }
+    }
+
+    stage('Preflight & Dependencies') {
+      steps {
+        sh '''set -euo pipefail
+          ./scripts/check_secrets.sh
+          for cmd in docker kubectl helm vault ansible-playbook uv; do
+            command -v "$cmd" >/dev/null
+          done
+          uv venv --clear .venv
+          uv pip install --python .venv/bin/python -r requirements.txt
         '''
       }
     }
-    stage('Lint') { steps { sh 'python3 -m ruff check .' } }
-    stage('Tests') { steps { sh 'python3 -m pytest -q' } }
-    stage('Build') { steps { sh 'docker build -f docker/coordinator.Dockerfile -t "$IMAGE_PREFIX-coordinator:$IMAGE_TAG" .' ; sh 'docker build -f docker/worker.Dockerfile -t "$IMAGE_PREFIX-worker:$IMAGE_TAG" .' } }
-    stage('Push') {
-      when { expression { env.REGISTRY_MODE == 'dockerhub' } }
-      steps { sh 'echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin'; sh 'docker push "$IMAGE_PREFIX-coordinator:$IMAGE_TAG"'; sh 'docker push "$IMAGE_PREFIX-worker:$IMAGE_TAG"' }
-    }
-    stage('Deploy') { steps { sh 'ansible-playbook infra/ansible/deploy.yml -e image_tag="$IMAGE_TAG" -e git_sha="$GIT_COMMIT"' } }
-    stage('Smoke test') { steps { sh 'curl --fail http://localhost:30080/health'; sh 'curl --fail http://localhost:30080/version' } }
-  }
-  post { always { junit allowEmptyResults: true, testResults: 'test-results/**/*.xml'; archiveArtifacts allowEmptyArchive: true, artifacts: 'test-results/**' } }
-}
 
+    stage('Fetch secrets') {
+      steps {
+        script {
+          withCredentials([
+            string(credentialsId: 'VAULT_ROLE_ID', variable: 'VAULT_ROLE_ID'),
+            string(credentialsId: 'VAULT_SECRET_ID', variable: 'VAULT_SECRET_ID')
+          ]) {
+            def dockerUser = sh(
+              script: '''set +x
+                login=$(vault write -format=json auth/approle/login role_id="$VAULT_ROLE_ID" secret_id="$VAULT_SECRET_ID")
+                VAULT_TOKEN=$(echo "$login" | jq -r .auth.client_token)
+                test -n "$VAULT_TOKEN" -a "$VAULT_TOKEN" != "null"
+                export VAULT_TOKEN
+                vault kv get -field=username secret/riskforge/dockerhub
+              ''',
+              returnStdout: true
+            ).trim()
+            env.DOCKERHUB_USERNAME = dockerUser
+            env.IMAGE_PREFIX = "${dockerUser}/${env.DOCKERHUB_REPO_PREFIX}"
+            echo "Vault AppRole login succeeded for ${dockerUser} (tokens masked)."
+          }
+        }
+      }
+    }
+
+    stage('Lint') {
+      steps {
+        sh '.venv/bin/python -m ruff check .'
+      }
+    }
+
+    stage('Tests') {
+      steps {
+        sh 'mkdir -p test-results && .venv/bin/python -m pytest -q --junitxml=test-results/junit.xml'
+      }
+    }
+
+    stage('Build') {
+      steps {
+        sh '''set -euo pipefail
+          docker build -f docker/coordinator.Dockerfile -t "${IMAGE_PREFIX}-coordinator:${IMAGE_TAG}" .
+          docker build -f docker/worker.Dockerfile -t "${IMAGE_PREFIX}-worker:${IMAGE_TAG}" .
+          docker build -f docker/analyzer.Dockerfile -t "${IMAGE_PREFIX}-analyzer:${IMAGE_TAG}" .
+        '''
+      }
+    }
+
+    stage('Push or Load') {
+      steps {
+        script {
+          if (env.REGISTRY_MODE == 'dockerhub') {
+            withCredentials([
+              string(credentialsId: 'VAULT_ROLE_ID', variable: 'VAULT_ROLE_ID'),
+              string(credentialsId: 'VAULT_SECRET_ID', variable: 'VAULT_SECRET_ID')
+            ]) {
+              sh '''set +x
+                login=$(vault write -format=json auth/approle/login role_id="$VAULT_ROLE_ID" secret_id="$VAULT_SECRET_ID")
+                VAULT_TOKEN=$(echo "$login" | jq -r .auth.client_token)
+                export VAULT_TOKEN
+                vault kv get -field=access_token secret/riskforge/dockerhub | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+                docker push "${IMAGE_PREFIX}-coordinator:${IMAGE_TAG}"
+                docker push "${IMAGE_PREFIX}-worker:${IMAGE_TAG}"
+                docker push "${IMAGE_PREFIX}-analyzer:${IMAGE_TAG}"
+              '''
+            }
+          } else {
+            sh '''set -euo pipefail
+              kind load docker-image "${IMAGE_PREFIX}-coordinator:${IMAGE_TAG}" --name "$CLUSTER_NAME"
+              kind load docker-image "${IMAGE_PREFIX}-worker:${IMAGE_TAG}" --name "$CLUSTER_NAME"
+              kind load docker-image "${IMAGE_PREFIX}-analyzer:${IMAGE_TAG}" --name "$CLUSTER_NAME"
+            '''
+          }
+        }
+      }
+    }
+
+    stage('Deploy') {
+      steps {
+        script {
+          withCredentials([
+            string(credentialsId: 'VAULT_ROLE_ID', variable: 'VAULT_ROLE_ID'),
+            string(credentialsId: 'VAULT_SECRET_ID', variable: 'VAULT_SECRET_ID')
+          ]) {
+            sh '''set +x
+              login=$(vault write -format=json auth/approle/login role_id="$VAULT_ROLE_ID" secret_id="$VAULT_SECRET_ID")
+              VAULT_TOKEN=$(echo "$login" | jq -r .auth.client_token)
+              export VAULT_TOKEN
+              ansible-playbook infra/ansible/deploy.yml \
+                -e vault_addr="$VAULT_ADDR" \
+                -e image_tag="$IMAGE_TAG" \
+                -e git_sha="${GIT_COMMIT:-dev}" \
+                -e build_number="$BUILD_NUMBER" \
+                -e coordinator_image_repository="${IMAGE_PREFIX}-coordinator" \
+                -e worker_image_repository="${IMAGE_PREFIX}-worker" \
+                -e analyzer_image_repository="${IMAGE_PREFIX}-analyzer"
+            '''
+          }
+        }
+      }
+    }
+
+    stage('Smoke test') {
+      steps {
+        sh '''set -euo pipefail
+          kubectl -n riskforge rollout status deploy/riskforge-coordinator --timeout=120s
+          kubectl -n riskforge rollout status deploy/riskforge-analyzer --timeout=120s
+          kubectl -n riskforge port-forward svc/riskforge-coordinator 18000:8000 >/tmp/pf.log 2>&1 &
+          pf_pid=$!
+          trap 'kill $pf_pid 2>/dev/null || true' EXIT
+          sleep 3
+          curl --fail -s http://127.0.0.1:18000/health
+          curl --fail -s http://127.0.0.1:18000/version
+          job_resp=$(curl --fail -s -X POST http://127.0.0.1:18000/jobs \
+            -H 'content-type: application/json' \
+            -d '{"paths":10000,"horizon_days":10,"model":"student_t","seed":42}')
+          report_url=$(echo "$job_resp" | jq -r .report_url)
+          test -n "$report_url" -a "$report_url" != "null"
+          curl --fail -s "http://127.0.0.1:18000${report_url}" | jq -e '.status == "completed" and .var_95 > 0'
+        '''
+      }
+    }
+  }
+
+  post {
+    always {
+      junit allowEmptyResults: true, testResults: 'test-results/**/*.xml'
+      archiveArtifacts allowEmptyArchive: true, artifacts: 'test-results/**'
+    }
+  }
+}

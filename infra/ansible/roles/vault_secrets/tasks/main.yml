@@ -1,8 +1,23 @@
 ---
+# Read the MinIO credentials with the Vault CLI (not the hvac Python lookup).
+# The hvac-based `community.hashi_vault` lookup crashes forked Ansible workers on
+# macOS (ansible-core 2.x + CPython 3.13), which surfaced as
+# "[ERROR]: A worker was found in a dead state". The CLI path is portable.
 - name: Read MinIO credentials from Vault KV v2
-  ansible.builtin.set_fact:
-    minio_secret: "{{ lookup('community.hashi_vault.hashi_vault', 'secret/data/riskforge/minio', url=vault_addr, token=vault_token, validate_certs=false) }}"
+  ansible.builtin.command: >-
+    vault kv get -format=json secret/riskforge/minio
+  environment:
+    VAULT_ADDR: "{{ vault_addr }}"
+    VAULT_TOKEN: "{{ vault_token }}"
+  register: minio_kv_raw
+  changed_when: false
   no_log: true
+
+- name: Parse MinIO credentials
+  ansible.builtin.set_fact:
+    minio_secret: "{{ (minio_kv_raw.stdout | from_json).data.data }}"
+  no_log: true
+
 - name: Create MinIO Kubernetes Secret
   ansible.builtin.command: >-
     kubectl -n {{ k8s_namespace }} create secret generic riskforge-minio
@@ -12,6 +27,7 @@
   register: minio_secret_yaml
   changed_when: false
   no_log: true
+
 - name: Apply MinIO Kubernetes Secret
   ansible.builtin.command: kubectl apply -f -
   args:

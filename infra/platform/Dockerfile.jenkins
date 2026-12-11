@@ -1,6 +1,43 @@
 FROM jenkins/jenkins:lts
-USER root
-RUN apt-get update && apt-get install -y --no-install-recommends docker.io python3 python3-pip curl jq ansible && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+ARG TARGETARCH
 USER root
 
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    docker.io \
+    git \
+    gnupg \
+    jq \
+    python3 \
+    python3-pip \
+    python3-venv \
+  && rm -rf /var/lib/apt/lists/*
+
+# Install kubectl (multi-arch)
+RUN KUBECTL_VER="$(curl -fsSL https://dl.k8s.io/release/stable.txt)" \
+  && curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VER}/bin/linux/${TARGETARCH}/kubectl" -o /usr/local/bin/kubectl \
+  && chmod +x /usr/local/bin/kubectl
+
+# Install Helm
+RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+# Install kind (multi-arch) for kind-load registry fallback
+RUN curl -fsSL "https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-${TARGETARCH}" -o /usr/local/bin/kind \
+  && chmod +x /usr/local/bin/kind
+
+# Install HashiCorp Vault CLI (multi-arch)
+RUN VAULT_VER="1.18.3" \
+  && curl -fsSL "https://releases.hashicorp.com/vault/${VAULT_VER}/vault_${VAULT_VER}_linux_${TARGETARCH}.zip" -o /tmp/vault.zip \
+  && python3 -c "import zipfile; zipfile.ZipFile('/tmp/vault.zip').extract('vault', '/usr/local/bin')" \
+  && chmod +x /usr/local/bin/vault \
+  && rm -f /tmp/vault.zip
+
+# Install uv for fast reproducible Python environments
+RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+
+# Install Ansible + required collections for deployment
+RUN pip3 install --no-cache-dir --break-system-packages ansible hvac pyyaml \
+  && ansible-galaxy collection install kubernetes.core community.hashi_vault
+
+USER root

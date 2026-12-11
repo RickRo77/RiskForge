@@ -2,18 +2,56 @@ coordinator:
   image:
     repository: riskforge/coordinator
     tag: local
+    pullPolicy: IfNotPresent
   replicas: 2
   servicePort: 8000
   nodePort: 30080
   resources:
     requests: { cpu: 100m, memory: 128Mi }
     limits: { cpu: 500m, memory: 512Mi }
+  config:
+    executionBackend: kubernetes
+    localThresholdPaths: 200000
+    chunkPaths: 100000
+    chunksPerWorker: 5
+    maxWorkers: 6
+
+worker:
+  image:
+    repository: riskforge/worker
+    tag: local
+    pullPolicy: IfNotPresent
+  cpuLimit: "1"
+  memoryLimit: "300Mi"
+
+analyzer:
+  image:
+    repository: riskforge/analyzer
+    tag: local
+    pullPolicy: IfNotPresent
+  replicas: 1
+  servicePort: 8001
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+minio:
+  endpoint: minio.riskforge.svc.cluster.local:9000
+  bucket: riskforge
+  secure: "false"
+  secretName: riskforge-minio
+
+ingress:
+  enabled: false
+  className: nginx
+  host: riskforge.local
+
 build:
   gitSha: dev
   number: local
   imageTag: local
+
 hpa:
   minReplicas: 2
   maxReplicas: 5
   cpuTarget: 50
-

@@ -14,17 +14,42 @@ spec:
     spec:
       serviceAccountName: riskforge-coordinator
       terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
       containers:
       - name: coordinator
         image: "{{ .Values.coordinator.image.repository }}:{{ .Values.coordinator.image.tag }}"
-        imagePullPolicy: IfNotPresent
+        imagePullPolicy: {{ .Values.coordinator.image.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
         ports: [{ name: http, containerPort: 8000 }]
         env:
         - { name: GIT_SHA, value: "{{ .Values.build.gitSha }}" }
         - { name: BUILD_NUMBER, value: "{{ .Values.build.number }}" }
         - { name: IMAGE_TAG, value: "{{ .Values.build.imageTag }}" }
+        - { name: K8S_NAMESPACE, value: "{{ .Release.Namespace }}" }
+        - { name: EXECUTION_BACKEND, value: "{{ .Values.coordinator.config.executionBackend }}" }
+        - { name: LOCAL_THRESHOLD_PATHS, value: "{{ .Values.coordinator.config.localThresholdPaths }}" }
+        - { name: CHUNK_PATHS, value: "{{ .Values.coordinator.config.chunkPaths }}" }
+        - { name: CHUNKS_PER_WORKER, value: "{{ .Values.coordinator.config.chunksPerWorker }}" }
+        - { name: MAX_WORKERS, value: "{{ .Values.coordinator.config.maxWorkers }}" }
+        - { name: WORKER_IMAGE, value: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag }}" }
+        - { name: WORKER_IMAGE_PULL_POLICY, value: "{{ .Values.worker.image.pullPolicy }}" }
+        - { name: WORKER_CPU_LIMIT, value: "{{ .Values.worker.cpuLimit }}" }
+        - { name: WORKER_MEMORY_LIMIT, value: "{{ .Values.worker.memoryLimit }}" }
+        - { name: ANALYZER_URL, value: "http://riskforge-analyzer.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.analyzer.servicePort }}" }
+        - { name: MINIO_ENDPOINT, value: "{{ .Values.minio.endpoint }}" }
+        - { name: MINIO_BUCKET, value: "{{ .Values.minio.bucket }}" }
+        - { name: MINIO_SECURE, value: "{{ .Values.minio.secure }}" }
+        - name: MINIO_ACCESS_KEY
+          valueFrom:
+            secretKeyRef: { name: "{{ .Values.minio.secretName }}", key: root-user }
+        - name: MINIO_SECRET_KEY
+          valueFrom:
+            secretKeyRef: { name: "{{ .Values.minio.secretName }}", key: root-password }
         resources: {{- toYaml .Values.coordinator.resources | nindent 10 }}
         readinessProbe: { httpGet: { path: /ready, port: http }, initialDelaySeconds: 5, periodSeconds: 5 }
         livenessProbe: { httpGet: { path: /health, port: http }, initialDelaySeconds: 10, periodSeconds: 10 }
         lifecycle: { preStop: { exec: { command: ["/bin/sh", "-c", "sleep 5"] } } }
-
