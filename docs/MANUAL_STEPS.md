@@ -28,13 +28,13 @@ Complete these steps once. The agent does not install tools, create accounts, or
 
    If it fails, paste me: the output of `docker ps`.
 
-3. **Tools.** Review and run:
+3. **Tools (OS-independent installer).** Review and run:
 
    ```bash
-   make install-prereqs
+   ./scripts/install_prereqs.sh
    ```
 
-   The script creates a Python 3.12.3 virtual environment, installs `ansible`, `pytest`, and `ruff` with pip, installs `kubernetes.core` and `community.hashi_vault` with `ansible-galaxy`, and installs Kind v0.30.0 and Helm when they are missing. Install `kubectl` and the Vault CLI using their official Ubuntu instructions if absent.
+   `scripts/install_prereqs.sh` automatically detects Linux (`apt-get`/`dnf`) vs. macOS (`brew`), uses `uv` when available, creates `.venv`, installs `requirements.txt` and `ansible`, and installs the `kubernetes.core` and `community.hashi_vault` Ansible collections. Install `vault` from HashiCorp's repository on Ubuntu if absent:
 
    Expected result: `kubectl`, `kind`, `helm`, `vault`, `ansible`, Python 3.12.3, `jq`, and `make` print versions.
 
@@ -187,19 +187,13 @@ If it fails, paste me: the uvicorn startup output and the curl response.
 
    If it fails, paste me: the command output plus the Filebeat and Logstash logs from step 1.
 
-3. Open Kibana at `http://localhost:30601`. Go to **Stack Management > Data Views > Create data view**. Set the name/index pattern to `riskforge-logs-*`, choose `@timestamp` as the timestamp field, and save.
+3. Import the pre-built **RiskForge Operations** Kibana dashboard and Data View (`riskforge-logs-*`):
 
-4. Go to **Analytics > Dashboard > Create dashboard**. Add these panels and save the dashboard as **RiskForge Operations**:
+   ```bash
+   make kibana-import
+   ```
 
-   - **Jobs over time:** Lens, vertical bar; count records, horizontal axis `@timestamp` date histogram; KQL `event: "job_completed"`.
-   - **Local vs distributed:** Lens, pie/donut; slice by `mode`, count records; KQL `event: "job_completed"`.
-   - **Average duration by mode:** Lens, bar; vertical metric average of `duration_ms`, horizontal axis `mode`; KQL `event: "job_completed"`.
-   - **Workers per job:** Lens data table; rows `job_id`, metric max of `workers`; KQL `event: "job_completed"`.
-   - **Per-worker load:** Lens bar; vertical metric sum of `paths`, horizontal axis `worker_index` (or `pod`); KQL `event: "worker_done"`.
-   - **Errors:** Lens metric or bar; count records; KQL `level: "error" or event: "job_failed"`.
-   - **Requests per coordinator pod:** Lens bar; count records, horizontal axis `pod`; KQL `event: "http_request"`.
-
-   Optional backup: **Stack Management > Saved Objects > Export**, select the RiskForge Operations dashboard, and save the downloaded file as `infra/elk/kibana/riskforge.ndjson` locally. Do not commit it unless you intentionally want a dashboard backup.
+   Then open Kibana at `http://localhost:30601`, navigate to **Analytics > Dashboard > RiskForge Operations**, and inspect completed jobs, per-worker activity (`worker_done`), coordinator HTTP traffic (`http_request`), and errors.
 
 ## Phase 4 — Vault and HPA
 

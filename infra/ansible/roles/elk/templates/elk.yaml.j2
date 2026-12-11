@@ -3,6 +3,7 @@ kind: Namespace
 metadata:
   name: {{ elk_namespace }}
 ---
+{% if use_logstash %}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -12,6 +13,7 @@ data:
   logstash.conf: |
 {{ lookup('file', playbook_dir + '/../elk/logstash/pipeline.conf') | indent(4, true) }}
 ---
+{% endif %}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -19,7 +21,32 @@ metadata:
   namespace: {{ elk_namespace }}
 data:
   filebeat.yml: |
-{{ lookup('file', playbook_dir + '/../elk/filebeat/filebeat.yml') | indent(4, true) }}
+    filebeat.inputs:
+      - type: container
+        enabled: true
+        paths:
+          - /var/log/containers/*_riskforge_*.log
+    processors:
+      - add_kubernetes_metadata:
+          host: ${NODE_NAME}
+          matchers:
+            - logs_path:
+                logs_path: "/var/log/containers/"
+      - decode_json_fields:
+          fields: ["message"]
+          target: ""
+          overwrite_keys: true
+{% if use_logstash %}
+    output.logstash:
+      hosts: ["logstash.{{ elk_namespace }}.svc.cluster.local:5044"]
+{% else %}
+    setup.ilm.enabled: false
+    setup.template.name: "riskforge-logs"
+    setup.template.pattern: "riskforge-logs-*"
+    output.elasticsearch:
+      hosts: ["http://elasticsearch.{{ elk_namespace }}.svc.cluster.local:9200"]
+      index: "riskforge-logs-%{+yyyy.MM.dd}"
+{% endif %}
 ---
 apiVersion: v1
 kind: Service
@@ -54,6 +81,7 @@ spec:
         resources: { requests: { cpu: 250m, memory: 1Gi }, limits: { memory: 2Gi } }
         readinessProbe: { httpGet: { path: /_cluster/health, port: 9200 }, initialDelaySeconds: 30, periodSeconds: 10 }
 ---
+{% if use_logstash %}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -82,6 +110,7 @@ spec:
   selector: { app: logstash }
   ports: [{ name: beats, port: 5044 }]
 ---
+{% endif %}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -129,7 +158,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: riskforge-filebeat
-subjects: [{ kind: ServiceAccount, name: filebeat, namespace: elk }]
+subjects: [{ kind: ServiceAccount, name: filebeat, namespace: {{ elk_namespace }} }]
 roleRef: { kind: ClusterRole, name: riskforge-filebeat, apiGroup: rbac.authorization.k8s.io }
 ---
 apiVersion: apps/v1
@@ -148,6 +177,11 @@ spec:
         image: docker.elastic.co/beats/filebeat:{{ elastic_version }}
         args: ["-e", "-c", "/etc/filebeat.yml"]
         securityContext: { runAsUser: 0 }
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
         volumeMounts:
         - { name: config, mountPath: /etc/filebeat.yml, subPath: filebeat.yml, readOnly: true }
         - { name: containers, mountPath: /var/log/containers, readOnly: true }
@@ -156,4 +190,3 @@ spec:
       - { name: config, configMap: { name: filebeat-config } }
       - { name: containers, hostPath: { path: /var/log/containers } }
       - { name: pods, hostPath: { path: /var/log/pods } }
-

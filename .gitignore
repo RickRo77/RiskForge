@@ -15,5 +15,5 @@ infra/platform/jenkins_home/
 infra/platform/kubeconfig-jenkins
 infra/elk/kibana/riskforge.ndjson
 benchmark-results/
-
+.DS_Store
 secrets.txt

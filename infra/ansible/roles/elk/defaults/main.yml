@@ -3,4 +3,4 @@ elastic_version: "8.16.1"
 elk_namespace: elk
 es_heap: "512m"
 logstash_heap: "256m"
-
+use_logstash: true

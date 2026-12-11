@@ -1,0 +1,15 @@
+.git
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+*.pyc
+.env
+.env.*
+config/project.yaml
+secrets.txt
+benchmark-results
+.riskforge-data
+infra/platform/jenkins_home
+infra/platform/kubeconfig-jenkins
+*.log
