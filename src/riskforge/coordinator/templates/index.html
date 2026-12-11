@@ -1,2 +1,419 @@
 <!doctype html>
-<html><head><title>RiskForge</title></head><body><h1>RiskForge</h1><p>Monte Carlo Value-at-Risk service.</p><form method="post" action="/jobs"><label>Paths <input name="paths" value="50000"></label><button>Run simulation</button></form></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RiskForge — Distributed Monte Carlo VaR Engine</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --danger: #f87171;
+      --warn: #fbbf24;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1.25rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    header h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.02em; }
+    .badge {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.8rem;
+      color: var(--accent);
+    }
+    main { max-width: 1200px; margin: 2rem auto; padding: 0 1.5rem; display: grid; gap: 1.5rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .card h2 { margin-top: 0; font-size: 1.05rem; color: #f8fafc; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.35rem; }
+    input, select, textarea {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.85rem; margin-bottom: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .btn {
+      background: var(--accent-dark);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.6rem 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn:hover { background: var(--accent); color: #082f49; }
+    .btn-secondary { background: #1f2937; color: var(--text); border: 1px solid #374151; }
+    .btn-secondary:hover { background: #374151; color: #fff; }
+    .btn-sm { padding: 0.35rem 0.65rem; font-size: 0.8rem; }
+    .actions { display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center; margin-top: 0.75rem; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.85rem; }
+    .kpi { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 0.9rem; }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 0.2rem; }
+    .kpi .sub { font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem; }
+    .note {
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde68a;
+      padding: 0.7rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+    .error {
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      color: #fecaca;
+      padding: 0.75rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .plot-img { width: 100%; border-radius: 8px; border: 1px solid var(--border); background: #fff; }
+    .hidden { display: none; }
+    footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 1.5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>RiskForge</h1>
+      <div style="color: var(--muted); font-size: 0.85rem;">Distributed Monte Carlo Value-at-Risk &amp; Expected Shortfall Engine</div>
+    </div>
+    <div id="version-badge" class="badge">Build: loading...</div>
+  </header>
+
+  <main>
+    <form id="sim-form" class="grid-2">
+      <section class="card">
+        <h2>1. Portfolio &amp; Market Data</h2>
+        <p style="color: var(--muted); font-size: 0.85rem; margin-top: 0;">
+          Edit positions directly or upload CSVs for portfolio holdings and historical prices.
+        </p>
+
+        <table id="portfolio-table">
+          <thead>
+            <tr><th>Ticker</th><th>Amount</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="actions">
+          <button type="button" id="add-row" class="btn btn-secondary btn-sm">+ Add Asset</button>
+          <button type="button" id="load-sample" class="btn btn-secondary btn-sm">Load Sample CSV Data</button>
+        </div>
+
+        <div class="row" style="margin-top: 1rem;">
+          <div>
+            <label for="portfolio-csv-file">Portfolio CSV (optional: ticker,amount or weight)</label>
+            <input id="portfolio-csv-file" type="file" accept=".csv,text/csv">
+          </div>
+          <div>
+            <label for="prices-csv-file">Historical Prices CSV (optional: date,TICKER...)</label>
+            <input id="prices-csv-file" type="file" accept=".csv,text/csv">
+          </div>
+        </div>
+        <div id="csv-status" style="font-size: 0.8rem; color: var(--accent);"></div>
+      </section>
+
+      <section class="card">
+        <h2>2. Simulation Parameters</h2>
+        <div class="row">
+          <div>
+            <label for="paths">Simulation paths</label>
+            <input id="paths" name="paths" type="number" min="1" max="10000000" value="50000">
+          </div>
+          <div>
+            <label for="horizon_days">Horizon (trading days)</label>
+            <input id="horizon_days" name="horizon_days" type="number" min="1" max="1000" value="10">
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="model">Return model</label>
+            <select id="model" name="model">
+              <option value="gbm">GBM (Normal returns)</option>
+              <option value="student_t">Student-t (Fat tails)</option>
+            </select>
+          </div>
+          <div>
+            <label for="student_df">Student-t degrees of freedom</label>
+            <input id="student_df" name="student_df" type="number" min="3" max="100" value="5">
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="confidence_levels">Confidence levels (comma-separated)</label>
+            <input id="confidence_levels" name="confidence_levels" type="text" value="0.95, 0.99">
+          </div>
+          <div>
+            <label for="seed">Master random seed</label>
+            <input id="seed" name="seed" type="number" value="42">
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem;">
+              <input id="adaptive_stopping" type="checkbox" style="width: auto;">
+              Enable adaptive wave stopping
+            </label>
+          </div>
+          <div>
+            <label for="target_ci_pct">Target CI width (% of portfolio)</label>
+            <input id="target_ci_pct" type="number" step="0.05" min="0.05" max="25" value="0.5">
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" id="run-btn" class="btn">Run Risk Simulation</button>
+          <span id="run-status" style="font-size: 0.85rem; color: var(--muted);"></span>
+        </div>
+      </section>
+    </form>
+
+    <div id="error-box" class="error hidden"></div>
+
+    <section id="report-section" class="card hidden">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+        <h2 style="margin: 0;">Risk Report <span id="report-job-id" style="color: var(--muted); font-weight: 400;"></span></h2>
+        <div class="actions" style="margin-top: 0;">
+          <a id="dl-json" class="btn btn-secondary btn-sm" target="_blank">Download JSON</a>
+          <a id="dl-csv" class="btn btn-secondary btn-sm" target="_blank">Download CSV</a>
+        </div>
+      </div>
+
+      <div id="meta-bar" style="font-size: 0.85rem; color: var(--muted); margin-bottom: 1rem;"></div>
+      <div id="model-note" class="note" style="margin-bottom: 1rem;"></div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="grid-2" style="margin-top: 1.25rem;">
+        <div>
+          <h3 style="font-size: 0.95rem;">Loss Distribution Histogram</h3>
+          <img id="hist-img" class="plot-img" alt="Loss distribution histogram">
+        </div>
+        <div>
+          <h3 style="font-size: 0.95rem;">Monte Carlo Convergence</h3>
+          <img id="conv-img" class="plot-img" alt="Convergence plot">
+        </div>
+      </div>
+
+      <div style="margin-top: 1.25rem;">
+        <h3 style="font-size: 0.95rem;">Per-Asset Risk Contributions</h3>
+        <table id="contrib-table">
+          <thead><tr><th>Ticker</th><th>Allocation</th><th>Mean Simulated Loss</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Academic risk analytics tool (CSE 816 SPE) — not investment advice.
+  </footer>
+
+  <script>
+    let uploadedPortfolioCsv = null;
+    let uploadedPricesCsv = null;
+
+    const tbody = document.querySelector("#portfolio-table tbody");
+
+    function addAssetRow(ticker = "", amount = 100000) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input type="text" class="ticker-input" value="${ticker}" placeholder="AAPL" required></td>
+        <td><input type="number" class="amount-input" value="${amount}" min="1" step="any" required></td>
+        <td><button type="button" class="btn btn-secondary btn-sm remove-row">✕</button></td>
+      `;
+      tr.querySelector(".remove-row").addEventListener("click", () => tr.remove());
+      tbody.appendChild(tr);
+    }
+
+    async function loadVersion() {
+      try {
+        const res = await fetch("/version");
+        const v = await res.json();
+        document.getElementById("version-badge").textContent = `Tag: ${v.image_tag} | SHA: ${v.git_sha.slice(0, 7)}`;
+      } catch (_) {}
+    }
+
+    async function loadDefaultData(useSamplePrices = false) {
+      const res = await fetch("/sample-data");
+      const data = await res.json();
+      tbody.innerHTML = "";
+      data.portfolio.forEach(item => addAssetRow(item.ticker, item.amount));
+      if (useSamplePrices) {
+        uploadedPricesCsv = data.prices_csv;
+        document.getElementById("csv-status").textContent = "Loaded built-in 252-day historical prices CSV for sample tickers.";
+      }
+    }
+
+    document.getElementById("add-row").addEventListener("click", () => addAssetRow("", 100000));
+    document.getElementById("load-sample").addEventListener("click", () => loadDefaultData(true));
+
+    document.getElementById("portfolio-csv-file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      uploadedPortfolioCsv = file ? await file.text() : null;
+      document.getElementById("csv-status").textContent = file ? `Portfolio CSV loaded: ${file.name}` : "";
+    });
+
+    document.getElementById("prices-csv-file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      uploadedPricesCsv = file ? await file.text() : null;
+      document.getElementById("csv-status").textContent = file ? `Prices CSV loaded: ${file.name}` : "";
+    });
+
+    function fmt(num) {
+      return Number(num).toLocaleString(undefined, { maximumFractionDigits: 2 });
+    }
+
+    document.getElementById("sim-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("error-box");
+      const runStatus = document.getElementById("run-status");
+      errBox.classList.add("hidden");
+      runStatus.textContent = "Running simulation...";
+
+      const portfolioItems = Array.from(tbody.querySelectorAll("tr")).map(tr => ({
+        ticker: tr.querySelector(".ticker-input").value.trim(),
+        amount: Number(tr.querySelector(".amount-input").value),
+      })).filter(x => x.ticker && x.amount > 0);
+
+      const confLevels = document.getElementById("confidence_levels").value
+        .split(",")
+        .map(s => Number(s.trim()))
+        .filter(n => !Number.isNaN(n));
+
+      const payload = {
+        paths: Number(document.getElementById("paths").value),
+        horizon_days: Number(document.getElementById("horizon_days").value),
+        model: document.getElementById("model").value,
+        student_df: Number(document.getElementById("student_df").value),
+        confidence_levels: confLevels,
+        seed: Number(document.getElementById("seed").value),
+        adaptive_stopping: document.getElementById("adaptive_stopping").checked,
+        target_ci_pct: Number(document.getElementById("target_ci_pct").value),
+        portfolio: uploadedPortfolioCsv ? null : portfolioItems,
+        portfolio_csv: uploadedPortfolioCsv,
+        prices_csv: uploadedPricesCsv,
+      };
+
+      try {
+        const submitRes = await fetch("/jobs", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const submitData = await submitRes.json();
+        if (!submitRes.ok) {
+          throw new Error(submitData.detail || "Job submission failed");
+        }
+        const reportRes = await fetch(submitData.report_url);
+        const report = await reportRes.json();
+        renderReport(report);
+        runStatus.textContent = `Done in ${report.duration_ms} ms`;
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+        runStatus.textContent = "";
+      }
+    });
+
+    function renderReport(r) {
+      document.getElementById("report-section").classList.remove("hidden");
+      document.getElementById("report-job-id").textContent = `#${r.job_id.slice(0, 12)}`;
+      document.getElementById("dl-json").href = `/jobs/${r.job_id}`;
+      document.getElementById("dl-csv").href = `/jobs/${r.job_id}/export.csv`;
+
+      document.getElementById("meta-bar").textContent =
+        `Mode: ${r.mode.toUpperCase()} (${r.execution_backend}) | Workers: ${r.workers} | ` +
+        `Chunks: ${r.chunks}/${r.planned_chunks} | Paths: ${fmt(r.paths)} | ` +
+        `Horizon: ${r.horizon_days}d | Market: ${r.market_source} | Duration: ${r.duration_ms} ms` +
+        (r.stopped_early ? " | Adaptive early stop triggered" : "");
+
+      document.getElementById("model-note").textContent = r.model_note;
+
+      const ci95 = r.confidence_intervals["95"] || [r.var_95, r.var_95];
+      const ci99 = r.confidence_intervals["99"] || [r.var_99, r.var_99];
+      document.getElementById("kpis").innerHTML = `
+        <div class="kpi">
+          <div class="label">95% VaR</div>
+          <div class="val" style="color: var(--danger);">${fmt(r.var_95)}</div>
+          <div class="sub">95% CI: [${fmt(ci95[0])}, ${fmt(ci95[1])}]</div>
+        </div>
+        <div class="kpi">
+          <div class="label">95% Expected Shortfall</div>
+          <div class="val" style="color: var(--warn);">${fmt(r.es_95)}</div>
+          <div class="sub">Average loss beyond 95% VaR</div>
+        </div>
+        <div class="kpi">
+          <div class="label">99% VaR</div>
+          <div class="val" style="color: var(--danger);">${fmt(r.var_99)}</div>
+          <div class="sub">95% CI: [${fmt(ci99[0])}, ${fmt(ci99[1])}]</div>
+        </div>
+        <div class="kpi">
+          <div class="label">99% Expected Shortfall</div>
+          <div class="val" style="color: var(--warn);">${fmt(r.es_99)}</div>
+          <div class="sub">Average loss beyond 99% VaR</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Mean Simulated Loss</div>
+          <div class="val" style="color: var(--ok);">${fmt(r.mean_loss)}</div>
+          <div class="sub">Portfolio Value: ${fmt(r.portfolio_value)}</div>
+        </div>
+      `;
+
+      document.getElementById("hist-img").src = `/jobs/${r.job_id}/plots/histogram.png?t=${Date.now()}`;
+      document.getElementById("conv-img").src = `/jobs/${r.job_id}/plots/convergence.png?t=${Date.now()}`;
+
+      const contribBody = document.querySelector("#contrib-table tbody");
+      contribBody.innerHTML = "";
+      (r.asset_contributions || []).forEach(c => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${c.ticker}</td><td>${fmt(c.allocation || 0)}</td><td>${fmt(c.mean_loss)}</td>`;
+        contribBody.appendChild(tr);
+      });
+    }
+
+    loadVersion();
+    loadDefaultData(false);
+  </script>
+</body>
+</html>
