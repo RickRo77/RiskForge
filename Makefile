@@ -43,7 +43,7 @@ up-local:
 
 platform-up:
 	-docker network create kind 2>/dev/null || true
-	docker compose -f infra/platform/docker-compose.yml up -d --build
+	docker compose -f infra/platform/docker-compose.yml up -d --build --force-recreate jenkins
 
 platform-down:
 	docker compose -f infra/platform/docker-compose.yml down

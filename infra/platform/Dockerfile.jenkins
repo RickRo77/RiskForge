@@ -9,7 +9,7 @@ RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
-    docker.io \
+    docker-cli \
     git \
     gnupg \
     jq \
@@ -17,6 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-pip \
     python3-venv \
   && rm -rf /var/lib/apt/lists/*
+
+# Fail the image build if the Docker CLI package did not install the binary.
+RUN command -v docker && docker --version
 
 # Install kubectl (multi-arch)
 RUN KUBECTL_VER="$(curl -fsSL https://dl.k8s.io/release/stable.txt)" \
@@ -42,6 +45,24 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/b
 
 # Install Ansible + required collections for deployment
 RUN pip3 install --no-cache-dir --break-system-packages ansible hvac pyyaml \
-  && ansible-galaxy collection install kubernetes.core community.hashi_vault
+  && ansible-galaxy collection install \
+       -p /usr/share/ansible/collections \
+       kubernetes.core community.hashi_vault
+
+# Validate the complete command set used by the Jenkinsfile. The daemon is
+# provided by the mounted host Docker socket; only the Docker CLI is in-image.
+RUN set -eux; \
+  for cmd in docker kubectl helm kind vault ansible-playbook uv jq curl git python3; do \
+    command -v "$cmd"; \
+  done; \
+  ansible-galaxy collection list -p /usr/share/ansible/collections; \
+  docker --version; \
+  kubectl version --client; \
+  helm version --short; \
+  kind version; \
+  vault version; \
+  ansible-playbook --version; \
+  uv --version; \
+  python3 --version
 
 USER root
