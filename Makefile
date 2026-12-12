@@ -52,7 +52,22 @@ bootstrap:
 	ansible-playbook infra/ansible/site.yml
 
 deploy:
-	ansible-playbook infra/ansible/deploy.yml
+	@set -a; \
+	if [ -f .env ]; then . ./.env; fi; \
+	set +a; \
+	VAULT_ADDR="$${VAULT_ADDR_HOST:-$${VAULT_ADDR:-http://127.0.0.1:$${VAULT_HOST_PORT:-8200}}}"; \
+	VAULT_TOKEN="$${VAULT_TOKEN:-$${VAULT_ROOT_TOKEN:-riskforge-dev-token}}"; \
+	IMAGE_PREFIX="$${DOCKERHUB_USERNAME:-riskforge}/$${DOCKERHUB_REPO_PREFIX:-riskforge}"; \
+	IMAGE_TAG="$${IMAGE_TAG:-$(or $(IMAGE_TAG),local)}"; \
+	export VAULT_ADDR VAULT_TOKEN; \
+	mkdir -p /tmp/ansible-tmp; \
+	ANSIBLE_LOCAL_TEMP=/tmp/ansible-tmp ANSIBLE_HOST_KEY_CHECKING=False \
+	ansible-playbook infra/ansible/deploy.yml \
+	  -e "vault_addr=$$VAULT_ADDR" \
+	  -e "image_tag=$$IMAGE_TAG" \
+	  -e "coordinator_image_repository=$$IMAGE_PREFIX-coordinator" \
+	  -e "worker_image_repository=$$IMAGE_PREFIX-worker" \
+	  -e "analyzer_image_repository=$$IMAGE_PREFIX-analyzer"
 
 vault-seed:
 	./scripts/seed_vault.sh

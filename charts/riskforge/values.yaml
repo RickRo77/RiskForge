@@ -53,5 +53,5 @@ build:
 
 hpa:
   minReplicas: 2
-  maxReplicas: 5
+  maxReplicas: 20
   cpuTarget: 50

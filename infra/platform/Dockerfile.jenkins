@@ -2,6 +2,10 @@ FROM jenkins/jenkins:lts
 ARG TARGETARCH
 USER root
 
+# Install the Jenkins plugins used by the Pipeline/Jenkinsfile from this repo.
+COPY --chown=jenkins:jenkins plugins.txt /usr/share/jenkins/ref/plugins.txt
+RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
