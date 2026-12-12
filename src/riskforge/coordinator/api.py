@@ -198,7 +198,7 @@ async def sample_data() -> dict:
 
 
 @app.post("/jobs")
-async def submit(request: JobRequest) -> dict:
+def submit(request: JobRequest) -> dict:
     job_id = uuid4().hex
     started = time.perf_counter()
 

@@ -148,9 +148,14 @@ def estimate_from_prices_csv(csv_text: str, tickers: list[str] | None = None) ->
     if len(log_returns) < 4:
         raise ValueError("Historical prices CSV needs at least 4 return observations")
 
-    mean_annual = log_returns.mean(axis=0).to_numpy(dtype=float) * 252.0
+    mean_log_annual = log_returns.mean(axis=0).to_numpy(dtype=float) * 252.0
     std_daily = log_returns.std(axis=0, ddof=1).to_numpy(dtype=float)
     vol_annual = np.maximum(std_daily * np.sqrt(252.0), 1e-4)
+    # The simulator expects GBM arithmetic drift mu and applies the Ito
+    # correction (-0.5 * sigma^2) when generating log returns. Convert the
+    # observed annualized log-return mean back to mu to avoid subtracting the
+    # half-variance term twice.
+    mean_annual = mean_log_annual + 0.5 * vol_annual**2
 
     corr = log_returns.corr().fillna(0.0).to_numpy(dtype=float)
     np.fill_diagonal(corr, 1.0)

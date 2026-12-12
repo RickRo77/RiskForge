@@ -1,9 +1,19 @@
-.PHONY: everything doctor install-prereqs render-env recreate test lint check-secrets up-local platform-up platform-down bootstrap deploy vault-seed kibana-import loadtest benchmark status demo-up demo-down
+.PHONY: setup start stop doctor install-prereqs render-env recreate test lint check-secrets up-local platform-up platform-down bootstrap deploy vault-seed kibana-import loadtest benchmark status demo-up demo-down
 
-# One-shot idempotent bootstrap. Override with e.g. `make everything REGISTRY=kind-load SKIP_ELK=1`.
-everything:
-	@chmod +x ./scripts/first_run.sh
-	REGISTRY=$(or $(REGISTRY),kind-load) SKIP_TESTS=$(or $(SKIP_TESTS),0) SKIP_ELK=$(or $(SKIP_ELK),0) ./scripts/first_run.sh
+# Install dependencies, build local images, and push app images when REGISTRY=dockerhub.
+setup:
+	@chmod +x ./scripts/setup.sh
+	REGISTRY=$(REGISTRY) SKIP_TESTS=$(or $(SKIP_TESTS),0) ./scripts/setup.sh
+
+# Start or resume the platform and RiskForge using the prepared local images.
+start:
+	@chmod +x ./scripts/start.sh
+	REGISTRY=$(REGISTRY) CLUSTER_NAME=$(or $(CLUSTER_NAME),riskforge) SKIP_ELK=$(or $(SKIP_ELK),0) ./scripts/start.sh
+
+# Stop project processes, Compose services, and kind pods while preserving state.
+stop:
+	@chmod +x ./scripts/stop.sh
+	CLUSTER_NAME=$(or $(CLUSTER_NAME),riskforge) ./scripts/stop.sh
 
 PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
 
