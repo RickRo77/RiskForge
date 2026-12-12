@@ -34,6 +34,8 @@ pipeline {
               exit 127
             fi
           done
+          kubectl config current-context
+          kubectl get namespace riskforge >/dev/null
           uv venv --clear .venv
           uv pip install --python .venv/bin/python -r requirements.txt
         '''
