@@ -15,7 +15,10 @@ services:
       JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
       KUBECONFIG: /var/jenkins_home/.kube/config
       DOCKERHUB_USERNAME: "${DOCKERHUB_USERNAME:-}"
+      DOCKERHUB_REPO_PREFIX: "${DOCKERHUB_REPO_PREFIX:-riskforge}"
       DOCKERHUB_TOKEN: "${DOCKERHUB_TOKEN:-}"
+      REGISTRY_MODE: "${REGISTRY_MODE:-dockerhub}"
+      CLUSTER_NAME: "${CLUSTER_NAME:-riskforge}"
     networks: [kind]
   vault:
     image: hashicorp/vault:1.18
