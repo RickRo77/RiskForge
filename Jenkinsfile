@@ -26,10 +26,13 @@ pipeline {
     stage('Preflight & Dependencies') {
       steps {
         sh '''#!/usr/bin/env bash
-          set -euo pipefail
+          set -euxo pipefail
           ./scripts/check_secrets.sh
           for cmd in docker kubectl helm vault ansible-playbook uv; do
-            command -v "$cmd" >/dev/null
+            if ! command -v "$cmd" >/dev/null 2>&1; then
+              echo "ERROR: required executable '$cmd' is missing from the Jenkins agent image." >&2
+              exit 127
+            fi
           done
           uv venv --clear .venv
           uv pip install --python .venv/bin/python -r requirements.txt
