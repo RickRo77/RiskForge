@@ -44,6 +44,11 @@ up-local:
 platform-up:
 	-docker network create kind 2>/dev/null || true
 	docker compose -f infra/platform/docker-compose.yml up -d --build --force-recreate jenkins
+	@vault_id=$$(docker compose -f infra/platform/docker-compose.yml ps -q vault); \
+	if [ -n "$$vault_id" ]; then \
+	  network_info=$$(docker inspect --format '{{json .NetworkSettings.Networks.kind}}' "$$vault_id"); \
+	  if [ "$$network_info" = "null" ]; then docker network connect --alias vault kind "$$vault_id"; fi; \
+	fi
 
 platform-down:
 	docker compose -f infra/platform/docker-compose.yml down
