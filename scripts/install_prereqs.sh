@@ -36,7 +36,7 @@ elif [[ "$os_name" == "Linux" ]]; then
     export PATH="$HOME/.local/bin:$PATH"
   fi
   if ! command -v kind >/dev/null 2>&1; then
-    curl -fL -o /tmp/kind "https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-${arch}"
+    curl -fL -o /tmp/kind "https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-${arch}"
     chmod +x /tmp/kind
     sudo install -m 0755 /tmp/kind /usr/local/bin/kind
     rm -f /tmp/kind

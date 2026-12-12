@@ -29,8 +29,9 @@ RUN KUBECTL_VER="$(curl -fsSL https://dl.k8s.io/release/stable.txt)" \
 # Install Helm
 RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
 
-# Install kind (multi-arch) for kind-load registry fallback
-RUN curl -fsSL "https://kind.sigs.k8s.io/dl/v0.30.0/kind-linux-${TARGETARCH}" -o /usr/local/bin/kind \
+# Install kind (multi-arch) for kind-load registry fallback. Keep this new
+# enough to load images into the containerd config v4 used by current kind nodes.
+RUN curl -fsSL "https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-${TARGETARCH}" -o /usr/local/bin/kind \
   && chmod +x /usr/local/bin/kind
 
 # Install HashiCorp Vault CLI (multi-arch)

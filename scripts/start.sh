@@ -139,7 +139,14 @@ log "Deploying platform roles (site.yml: kind_cluster, metrics_server, minio, el
 DENV=(ANSIBLE_LOCAL_TEMP=/tmp/ansible-tmp ANSIBLE_HOST_KEY_CHECKING=False)
 env "${DENV[@]}" .venv/bin/ansible-playbook -i localhost, infra/ansible/site.yml
 
-kubectl -n riskforge wait --for=condition=Available deployment/minio --timeout=180s >/dev/null
+if ! kubectl -n riskforge wait --for=condition=Available deployment/minio --timeout=180s >/dev/null; then
+  warn "MinIO did not become available; collecting pod, PVC, and event diagnostics"
+  kubectl -n riskforge get pods -l app=minio -o wide >&2 || true
+  kubectl -n riskforge get pvc minio-data >&2 || true
+  kubectl -n riskforge describe pods -l app=minio >&2 || true
+  kubectl -n riskforge get events --sort-by=.lastTimestamp >&2 || true
+  die "MinIO did not become available within 180 seconds"
+fi
 ok "MinIO available"
 
 if [[ "$SKIP_ELK" != "1" ]]; then
