@@ -4,3 +4,4 @@ elk_namespace: elk
 es_heap: "512m"
 logstash_heap: "256m"
 use_logstash: true
+es_storage_size: 5Gi

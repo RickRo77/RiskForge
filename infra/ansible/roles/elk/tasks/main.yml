@@ -7,6 +7,16 @@
   ansible.builtin.command: kubectl apply -f -
   args:
     stdin: "{{ elk_namespace_result.stdout }}"
+- name: Inspect Elasticsearch persistence configuration
+  ansible.builtin.command: kubectl -n {{ elk_namespace }} get statefulset elasticsearch -o jsonpath={.spec.volumeClaimTemplates}
+  register: elasticsearch_claim_templates
+  changed_when: false
+  failed_when: false
+- name: Recreate legacy Elasticsearch StatefulSet without persistent claims
+  ansible.builtin.command: kubectl -n {{ elk_namespace }} delete statefulset elasticsearch
+  when:
+    - elasticsearch_claim_templates.rc == 0
+    - not elasticsearch_claim_templates.stdout
 - name: Render ELK stack manifests
   ansible.builtin.template:
     src: elk.yaml.j2

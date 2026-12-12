@@ -11,6 +11,12 @@ RiskForge is a distributed Monte Carlo Value-at-Risk (VaR) and Expected Shortfal
 
 ## Quick Start
 
+- Run `make setup` once to install project dependencies and build the local images. With `REGISTRY_MODE=dockerhub` in `.env`, it also pushes the coordinator, worker, and analyzer images to Docker Hub. It does not start services.
+- Run `make start` to create or resume the project services.
+- Run `make stop` when finished. It stops RiskForge host processes, both Compose stacks, and the kind node containers (therefore all pods), while keeping images, cluster state, and Docker volumes for the next `make start`.
+
+The app and its Indexed Jobs run inside the kind Kubernetes cluster, so Docker Compose alone cannot start the full stack. The Make targets coordinate kind, Kubernetes, and the Jenkins/Vault Compose services.
+
 - **macOS:** Follow [docs/MANUAL_STEPS_mac.md](docs/MANUAL_STEPS_mac.md)
 - **Linux / WSL2:** Follow [docs/MANUAL_STEPS.md](docs/MANUAL_STEPS.md)
 - **Architecture & Viva Guide:** Read [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md)

@@ -10,19 +10,23 @@ pipeline {
     DOCKERHUB_REPO_PREFIX = "${env.DOCKERHUB_REPO_PREFIX ?: 'riskforge'}"
     VAULT_ADDR = "${env.VAULT_ADDR ?: 'http://vault:8200'}"
     CLUSTER_NAME = "${env.CLUSTER_NAME ?: 'riskforge'}"
-    IMAGE_TAG = "${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'local'}-${env.BUILD_NUMBER}"
   }
 
   stages {
     stage('Checkout') {
       steps {
-        checkout scm
+        script {
+          def checkoutInfo = checkout scm
+          env.GIT_COMMIT = checkoutInfo.GIT_COMMIT ?: sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+          env.IMAGE_TAG = "${env.GIT_COMMIT.take(7)}-${env.BUILD_NUMBER}"
+        }
       }
     }
 
     stage('Preflight & Dependencies') {
       steps {
-        sh '''set -euo pipefail
+        sh '''#!/usr/bin/env bash
+          set -euo pipefail
           ./scripts/check_secrets.sh
           for cmd in docker kubectl helm vault ansible-playbook uv; do
             command -v "$cmd" >/dev/null
@@ -72,7 +76,8 @@ pipeline {
 
     stage('Build') {
       steps {
-        sh '''set -euo pipefail
+        sh '''#!/usr/bin/env bash
+          set -euo pipefail
           docker build -f docker/coordinator.Dockerfile -t "${IMAGE_PREFIX}-coordinator:${IMAGE_TAG}" .
           docker build -f docker/worker.Dockerfile -t "${IMAGE_PREFIX}-worker:${IMAGE_TAG}" .
           docker build -f docker/analyzer.Dockerfile -t "${IMAGE_PREFIX}-analyzer:${IMAGE_TAG}" .
@@ -99,7 +104,8 @@ pipeline {
               '''
             }
           } else {
-            sh '''set -euo pipefail
+            sh '''#!/usr/bin/env bash
+              set -euo pipefail
               kind load docker-image "${IMAGE_PREFIX}-coordinator:${IMAGE_TAG}" --name "$CLUSTER_NAME"
               kind load docker-image "${IMAGE_PREFIX}-worker:${IMAGE_TAG}" --name "$CLUSTER_NAME"
               kind load docker-image "${IMAGE_PREFIX}-analyzer:${IMAGE_TAG}" --name "$CLUSTER_NAME"
@@ -136,7 +142,8 @@ pipeline {
 
     stage('Smoke test') {
       steps {
-        sh '''set -euo pipefail
+        sh '''#!/usr/bin/env bash
+          set -euo pipefail
           kubectl -n riskforge rollout status deploy/riskforge-coordinator --timeout=120s
           kubectl -n riskforge rollout status deploy/riskforge-analyzer --timeout=120s
           kubectl -n riskforge port-forward svc/riskforge-coordinator 18000:8000 >/tmp/pf.log 2>&1 &
@@ -144,7 +151,7 @@ pipeline {
           trap 'kill $pf_pid 2>/dev/null || true' EXIT
           sleep 3
           curl --fail -s http://127.0.0.1:18000/health
-          curl --fail -s http://127.0.0.1:18000/version
+          curl --fail -s http://127.0.0.1:18000/version | jq -e --arg sha "$GIT_COMMIT" '.git_sha == $sha'
           job_resp=$(curl --fail -s -X POST http://127.0.0.1:18000/jobs \
             -H 'content-type: application/json' \
             -d '{"paths":10000,"horizon_days":10,"model":"student_t","seed":42}')

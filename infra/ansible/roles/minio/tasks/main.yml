@@ -26,9 +26,6 @@
     src: minio.yaml.j2
     dest: /tmp/riskforge-minio.yaml
     mode: "0600"
-- name: Remove legacy Bitnami MinIO resources before selector migration
-  ansible.builtin.command: kubectl -n {{ minio_namespace }} delete deployment/minio deployment/minio-console service/minio service/minio-console --ignore-not-found
-  changed_when: true
 - name: Apply MinIO manifest
   ansible.builtin.command: kubectl apply -f /tmp/riskforge-minio.yaml
   changed_when: true

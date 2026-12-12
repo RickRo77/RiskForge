@@ -1,5 +1,6 @@
 services:
   jenkins:
+    image: riskforge/jenkins:local
     build:
       context: .
       dockerfile: Dockerfile.jenkins
@@ -9,7 +10,7 @@ services:
     volumes:
       - jenkins_home:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./kubeconfig-jenkins/config:/var/jenkins_home/.kube/config:ro
+      - ./kubeconfig-jenkins:/var/jenkins_home/.kube:ro
     environment:
       JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
       DOCKERHUB_USERNAME: "${DOCKERHUB_USERNAME:-}"
