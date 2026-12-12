@@ -25,4 +25,18 @@
 - name: Apply ELK stack manifests
   ansible.builtin.command: kubectl apply -f /tmp/riskforge-elk.yaml
   changed_when: true
+- name: Restart Filebeat to load the updated event decoder
+  ansible.builtin.command: kubectl -n {{ elk_namespace }} rollout restart daemonset/filebeat
+  changed_when: true
+- name: Restart Logstash to load the updated event pipeline
+  ansible.builtin.command: kubectl -n {{ elk_namespace }} rollout restart deployment/logstash
+  changed_when: true
+  when: use_logstash
+- name: Wait for Filebeat rollout
+  ansible.builtin.command: kubectl -n {{ elk_namespace }} rollout status daemonset/filebeat --timeout=180s
+  changed_when: false
+- name: Wait for Logstash rollout
+  ansible.builtin.command: kubectl -n {{ elk_namespace }} rollout status deployment/logstash --timeout=180s
+  changed_when: false
+  when: use_logstash
 

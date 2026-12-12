@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Stop project containers but retain the kind cluster, images, and volumes.
+# Stop project processes and remove service containers while retaining images,
+# named volumes, and the stopped kind cluster state.
 set -euo pipefail
 
 CLUSTER_NAME="${CLUSTER_NAME:-riskforge}"
@@ -23,11 +24,11 @@ stop_process '[u]vicorn.*riskforge\.(coordinator|analyzer)\.' "RiskForge API ser
 stop_process '[p]ython.*-m riskforge\.worker\.main' "RiskForge worker"
 stop_process '[l]ocust.*loadtest/locustfile\.py' "RiskForge load test"
 
-log "Stopping the optional local Docker Compose stack"
-docker compose -f docker/docker-compose.yml stop || true
+log "Stopping and removing the optional local Compose containers (keeping volumes)"
+docker compose -f docker/docker-compose.yml down --remove-orphans
 
-log "Stopping Jenkins and Vault (keeping containers and volumes)"
-docker compose -f infra/platform/docker-compose.yml stop || true
+log "Stopping and removing Jenkins and Vault containers (keeping Jenkins data volume)"
+docker compose -f infra/platform/docker-compose.yml down --remove-orphans
 
 log "Stopping kind nodes for '$CLUSTER_NAME' (this stops all pods in that cluster)"
 kind_nodes="$(docker ps -q --filter "label=io.x-k8s.kind.cluster=${CLUSTER_NAME}")"
@@ -51,4 +52,13 @@ else
   ok "no standalone RiskForge containers running"
 fi
 
-ok "stopped; Docker images, cluster containers, and volumes are preserved"
+remaining_kind_nodes="$(docker ps -q --filter "label=io.x-k8s.kind.cluster=${CLUSTER_NAME}")"
+remaining_riskforge="$(docker ps -q --filter name=riskforge)"
+if [[ -n "$remaining_kind_nodes" || -n "$remaining_riskforge" ]]; then
+  printf '\033[1;31m fail project containers are still running\033[0m\n' >&2
+  [[ -z "$remaining_kind_nodes" ]] || docker ps --filter "label=io.x-k8s.kind.cluster=${CLUSTER_NAME}"
+  [[ -z "$remaining_riskforge" ]] || docker ps --filter name=riskforge
+  exit 1
+fi
+
+ok "stopped; service containers were removed, and images, named volumes, and stopped kind state are preserved"
