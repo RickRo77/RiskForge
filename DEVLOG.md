@@ -57,3 +57,33 @@
 - Live cluster verification: coordinator health, MinIO, ELK/Filebeat, HPA metrics, and growing log index all worked.
 - Remaining manual proof: run the large distributed worker Job and rehearse the demo/dashboard.
 
+## `feature/portfolio-risk-workbench` changes relative to `main`
+
+The feature branch starts from the current `main` snapshot and adds the work below. This summary is based on the committed feature-branch changes plus the fixes currently present in this feature-branch working tree.
+
+### Portfolio workbench and risk calculation
+
+- Expanded the original fixed-input VaR demo into a portfolio workbench. Users can enter holdings as amounts or weights, upload portfolio and historical-price CSV files, choose the horizon/model/confidence levels, and see convergence, charts, and downloadable JSON/CSV reports.
+- Added market calibration from price history, including annualized return and volatility estimates, correlation estimation and positive-definite repair, default/sample market data, and ticker/holding validation.
+- Added correlated GBM and multivariate Student-t Monte Carlo models, deterministic chunk seeding, per-asset loss summaries, histogram-bin loss sums, underflow/overflow handling, and multinomial bootstrap confidence intervals for VaR.
+- Added a dedicated Analyzer API for combining chunk distributions and producing the final report. VaR/ES are computed after merging worker distributions rather than averaging worker-level VaR values.
+- Added adaptive execution waves driven by confidence-interval width and recovery of missing chunk artifacts.
+
+### Distributed execution and storage
+
+- Added the Coordinator path for creating real Kubernetes `batch/v1` Indexed Jobs in distributed Kubernetes mode. It submits each wave through the Kubernetes Batch API and polls Job status until completion or failure; each worker uses `JOB_COMPLETION_INDEX` to determine its chunk assignments.
+- Added worker pods that read the shared job specification, simulate deterministic chunks, and write chunk summaries to MinIO. The Coordinator reads artifacts back, recovers missing chunks, and supplies stored chunk keys to the Analyzer. Local/in-process execution and filesystem storage remain available for local mode and tests.
+- Expanded Helm resources and settings for the Analyzer, worker image/resources, runtime backend, build metadata, HPA, probes, RBAC, rolling updates, and optional Ingress.
+
+### DevOps, operations, and fixes
+
+- Expanded Jenkins into a build/test/deploy/smoke-test pipeline for all three application images, with Docker Hub push or kind image loading and Vault AppRole retrieval for deployment credentials. Added multi-architecture tools to the Jenkins image and persistent Jenkins data/kubeconfig/Docker access wiring. Jenkins CasC and automatic pipeline-job creation still require separate setup.
+- Added repeatable setup/start/stop scripts coordinating Docker Compose, kind, MinIO, ELK, Vault, image loading, Ansible, and Helm. Improved macOS and Linux/WSL2 prerequisite checks, local config generation, secret hygiene, worker image size, and non-root application execution.
+- Added Vault-to-Kubernetes MinIO secret synchronization, persistent MinIO and Elasticsearch storage, Metrics Server configuration for kind, and the Kibana Operations dashboard/import flow.
+- Fixed the ELK event-ingestion failure found during live use: Filebeat had decoded RiskForge JSON into the root event and overwritten Filebeat's ECS `event` object, causing Beats-to-Logstash connection resets and leaving dashboard event queries empty. RiskForge JSON is now nested under `riskforge`; Logstash parses into that namespace and restores the application timestamp; the dashboard searches `riskforge.*` fields and defaults to a 24-hour range. The Ansible ELK role now restarts Filebeat and Logstash after applying changed configuration.
+- Live verification after that fix: imported all six Kibana saved objects successfully; confirmed existing completed simulation events in Elasticsearch; submitted a 300,000-path distributed simulation and confirmed `job_submitted`, three `worker_done`, `analyzer_done`, and `job_completed` events were indexed. ELK YAML/NDJSON parsing, Ansible syntax check, and `git diff --check` passed.
+
+### Remaining branch gaps
+
+- Jenkins has a declarative `Jenkinsfile` and a plugin list, but CasC configuration and automatic job/seed-job creation are not wired into the Jenkins image or Compose startup.
+- Indexed Job completion is currently polled with repeated Kubernetes status reads rather than the Kubernetes streaming watch API.

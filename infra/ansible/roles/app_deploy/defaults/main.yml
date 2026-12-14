@@ -3,4 +3,8 @@ chart_path: "{{ playbook_dir }}/../../charts/riskforge"
 k8s_namespace: riskforge
 image_tag: local
 git_sha: dev
-
+build_number: local
+coordinator_image_repository: "{{ lookup('env', 'COORDINATOR_IMAGE_REPOSITORY') | default('riskforge/coordinator', true) }}"
+worker_image_repository: "{{ lookup('env', 'WORKER_IMAGE_REPOSITORY') | default('riskforge/worker', true) }}"
+analyzer_image_repository: "{{ lookup('env', 'ANALYZER_IMAGE_REPOSITORY') | default('riskforge/analyzer', true) }}"
+image_pull_policy: IfNotPresent

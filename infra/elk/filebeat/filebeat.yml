@@ -12,7 +12,7 @@ processors:
             logs_path: "/var/log/containers/"
   - decode_json_fields:
       fields: ["message"]
-      target: ""
+      target: "riskforge"
       overwrite_keys: true
 
 output.logstash:

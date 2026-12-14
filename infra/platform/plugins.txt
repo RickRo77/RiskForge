@@ -1,5 +1,6 @@
 git
 workflow-aggregator
+pipeline-model-definition
 github
 credentials-binding
 configuration-as-code

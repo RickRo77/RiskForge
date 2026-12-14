@@ -1,8 +1,18 @@
 ---
 - name: Deploy RiskForge Helm release
   ansible.builtin.command: >-
-    helm upgrade --install riskforge {{ chart_path }} --namespace {{ k8s_namespace }} --create-namespace
-    --set coordinator.image.repository={{ lookup('env', 'COORDINATOR_IMAGE_REPOSITORY') | default('riskforge/coordinator', true) }}
-    --set coordinator.image.tag={{ image_tag }} --set build.gitSha={{ git_sha }}
+    helm upgrade --install riskforge {{ chart_path }}
+    --namespace {{ k8s_namespace }} --create-namespace
+    --set coordinator.image.repository={{ coordinator_image_repository }}
+    --set coordinator.image.tag={{ image_tag }}
+    --set coordinator.image.pullPolicy={{ image_pull_policy }}
+    --set worker.image.repository={{ worker_image_repository }}
+    --set worker.image.tag={{ image_tag }}
+    --set worker.image.pullPolicy={{ image_pull_policy }}
+    --set analyzer.image.repository={{ analyzer_image_repository }}
+    --set analyzer.image.tag={{ image_tag }}
+    --set analyzer.image.pullPolicy={{ image_pull_policy }}
+    --set build.gitSha={{ git_sha }}
+    --set build.number={{ build_number }}
+    --set build.imageTag={{ image_tag }}
   changed_when: true
-
