@@ -40,7 +40,7 @@ def main() -> None:
     chunk_size = 100_000
     rows: list[dict] = []
 
-    for paths in (50_000, 200_000, 500_000, 1_500_000):
+    for paths in (50_000, 200_000, 500_000, 1_500_000, 10_000_000):
         # Single-worker baseline
         t0 = time.perf_counter()
         local_chunks = [
