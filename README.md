@@ -4,20 +4,7 @@ RiskForge is a portfolio risk analysis application for estimating Value at Risk 
 
 ## Technology stack
 
-| Technology | Used for |
-| --- | --- |
-| 🐍 **Python** | Application services, simulation, and analysis |
-| ⚡ **FastAPI** | Web interface and HTTP API |
-| 🐳 **Docker** | Building and running application and platform containers |
-| ☸️ **Kubernetes** | Running the application locally in a kind cluster |
-| ⛵ **Helm** | Application deployment configuration |
-| 🔧 **Jenkins** | Continuous integration and deployment pipeline |
-| 🔐 **HashiCorp Vault** | Development secrets and pipeline credentials |
-| 🪣 **MinIO** | S3-compatible object storage |
-| 📈 **Elasticsearch, Logstash, Kibana (ELK)** | Log collection and viewing |
-| 🛠️ **Ansible** | Platform setup and application deployment automation |
-| 🧮 **NumPy, SciPy, pandas, Matplotlib** | Numerical analysis, data handling, and charts |
-| 🧪 **pytest, Ruff, Locust** | Tests, linting, and load testing |
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat&logo=fastapi&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white) ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=flat&logo=kubernetes&logoColor=white) ![Helm](https://img.shields.io/badge/Helm-0F1689?style=flat&logo=helm&logoColor=white) ![Jenkins](https://img.shields.io/badge/Jenkins-D24939?style=flat&logo=jenkins&logoColor=white) ![Vault](https://img.shields.io/badge/Vault-FFEC6E?style=flat&logo=vault&logoColor=black) ![MinIO](https://img.shields.io/badge/MinIO-C72E49?style=flat&logo=minio&logoColor=white) ![Elasticsearch](https://img.shields.io/badge/Elasticsearch-005571?style=flat&logo=elasticsearch&logoColor=white) ![Logstash](https://img.shields.io/badge/Logstash-005571?style=flat&logo=logstash&logoColor=white) ![Kibana](https://img.shields.io/badge/Kibana-005571?style=flat&logo=kibana&logoColor=white) ![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=flat&logo=ansible&logoColor=white) ![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat&logo=numpy&logoColor=white) ![SciPy](https://img.shields.io/badge/SciPy-8CAAE6?style=flat&logo=scipy&logoColor=white) ![Pandas](https://img.shields.io/badge/pandas-150458?style=flat&logo=pandas&logoColor=white) ![pytest](https://img.shields.io/badge/pytest-0A9EDC?style=flat&logo=pytest&logoColor=white) ![Ruff](https://img.shields.io/badge/Ruff-D7FF64?style=flat&logo=ruff&logoColor=black) ![Locust](https://img.shields.io/badge/Locust-00A98F?style=flat&logo=locust&logoColor=white)
 
 ## Requirements
 
