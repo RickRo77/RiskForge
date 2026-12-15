@@ -1,23 +1,114 @@
 # RiskForge
 
-RiskForge is a distributed Monte Carlo Value-at-Risk (VaR) and Expected Shortfall platform for the CSE 816 Software Production Engineering final project.
+RiskForge is a portfolio risk analysis application for estimating Value at Risk (VaR) and Expected Shortfall (ES) with Monte Carlo simulations. Submit a portfolio through the web interface or API, choose simulation settings, and review or download the resulting report.
 
-## Highlights
+## Technology stack
 
-- **Quantitative Risk Engine:** Correlated Geometric Brownian Motion (GBM) and multivariate Student-t (fat-tailed) models with Cholesky decomposition, fixed-edge histogram merging, bootstrap VaR confidence intervals, per-asset risk contributions, and adaptive wave stopping.
-- **User-Configurable Inputs & Report UI:** Web form & CSV uploads for portfolio holdings (`amount` or `weight`) and historical prices (estimating mean returns, volatilities, and correlation matrix), plus downloadable JSON/CSV reports and Matplotlib histogram/convergence charts.
-- **Distributed Architecture:** FastAPI **Coordinator**, stateless **Worker** pods (Kubernetes `Indexed` Jobs), **Analyzer** microservice, and **MinIO** object storage.
-- **DevOps Factory:** Multi-arch Jenkins pipeline, HashiCorp Vault AppRole secret injection, Helm + HPA + zero-downtime RollingUpdate, Ansible roles, ELK structured JSON logging with an importable Kibana **RiskForge Operations** dashboard, Locust load testing, and OS-independent scripts for **macOS** and **Linux/WSL2**.
+| Technology | Used for |
+| --- | --- |
+| 🐍 **Python** | Application services, simulation, and analysis |
+| ⚡ **FastAPI** | Web interface and HTTP API |
+| 🐳 **Docker** | Building and running application and platform containers |
+| ☸️ **Kubernetes** | Running the application locally in a kind cluster |
+| ⛵ **Helm** | Application deployment configuration |
+| 🔧 **Jenkins** | Continuous integration and deployment pipeline |
+| 🔐 **HashiCorp Vault** | Development secrets and pipeline credentials |
+| 🪣 **MinIO** | S3-compatible object storage |
+| 📈 **Elasticsearch, Logstash, Kibana (ELK)** | Log collection and viewing |
+| 🛠️ **Ansible** | Platform setup and application deployment automation |
+| 🧮 **NumPy, SciPy, pandas, Matplotlib** | Numerical analysis, data handling, and charts |
+| 🧪 **pytest, Ruff, Locust** | Tests, linting, and load testing |
 
-## Quick Start
+## Requirements
 
-- Run `make setup` once to install project dependencies and build the local images. With `REGISTRY_MODE=dockerhub` in `.env`, it also pushes the coordinator, worker, and analyzer images to Docker Hub. It does not start services.
-- Run `make start` to create or resume the project services.
-- Run `make stop` when finished. It stops RiskForge host processes, removes both Compose stacks' service containers, and stops the kind node containers (therefore all pods), while keeping images, cluster state, and Docker volumes for the next `make start`.
+- macOS or Linux (including WSL2)
+- Docker with its daemon running
+- Git
+- Python 3.12 or newer
+- `make`
+- `jq`, `kubectl`, `kind`, `helm`, and the HashiCorp Vault CLI
 
-The app and its Indexed Jobs run inside the kind Kubernetes cluster, so Docker Compose alone cannot start the full stack. The Make targets coordinate kind, Kubernetes, and the Jenkins/Vault Compose services.
+On macOS or Linux, `scripts/install_prereqs.sh` can install the supported host tools and Python dependencies. It may require Homebrew on macOS or `sudo` on Linux. Start Docker before proceeding.
 
-- **macOS:** Follow [docs/MANUAL_STEPS_mac.md](docs/MANUAL_STEPS_mac.md)
-- **Linux / WSL2:** Follow [docs/MANUAL_STEPS.md](docs/MANUAL_STEPS.md)
-- **Architecture & Viva Guide:** Read [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md)
-- **Live Demo Script:** Follow [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)
+```bash
+./scripts/install_prereqs.sh
+make doctor
+```
+
+## Install and start
+
+1. Clone the repository and enter the project directory:
+
+   ```bash
+   git clone <repository-url>
+   cd RiskForge
+   ```
+
+2. Create the local project configuration and edit it:
+
+   ```bash
+   cp config/project.example.yaml config/project.yaml
+   ```
+
+   The default registry mode is `dockerhub`. Set your Docker Hub username and access token under `dockerhub` in `config/project.yaml`. To build and load images directly into kind instead, set `registry_mode` to `kind-load`; Docker Hub credentials are then not needed.
+
+3. Install Python dependencies and build the images:
+
+   ```bash
+   make setup
+   ```
+
+   Setup runs the test and lint checks by default. To skip those checks, use `make setup SKIP_TESTS=1`.
+
+4. Start the local services and application:
+
+   ```bash
+   make start
+   ```
+
+5. Open the application at **http://localhost:30080**.
+
+The first startup can take several minutes while the local cluster and services are prepared. A generated `.env` file holds local settings and credentials; keep it private.
+
+To stop the running services, use `make stop`. To start them again later, run `make start`.
+
+## Useful addresses
+
+| Service | Address |
+| --- | --- |
+| RiskForge application | [http://localhost:30080](http://localhost:30080) |
+| Kibana | [http://localhost:30601](http://localhost:30601) |
+| MinIO console | [http://localhost:30901](http://localhost:30901) |
+| Jenkins | [http://localhost:8080](http://localhost:8080) |
+| Vault | [http://localhost:8200](http://localhost:8200) |
+
+## Directory structure
+
+```text
+.
+├── charts/          Kubernetes Helm chart for the application
+├── config/          Example and local project configuration
+├── docker/          Application Dockerfiles and local Compose stack
+├── infra/
+│   ├── ansible/     Cluster setup and deployment automation
+│   ├── elk/         Log collection and Kibana dashboard configuration
+│   └── platform/    Jenkins and Vault container setup
+├── loadtest/        Locust load test definitions
+├── scripts/         Setup, start, stop, and maintenance commands
+├── src/riskforge/   RiskForge application source
+└── tests/           Automated test suite
+```
+
+## Local development
+
+Install the Python dependencies into a virtual environment and run the checks:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest -q
+python -m ruff check .
+```
+
+The `make up-local` target starts the coordinator, analyzer, and MinIO using Docker Compose for local application development.

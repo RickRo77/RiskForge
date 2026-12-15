@@ -17,3 +17,7 @@ infra/elk/kibana/riskforge.ndjson
 benchmark-results/
 .DS_Store
 secrets.txt
+documents
+history.csv
+agent.md
+devlop.md
